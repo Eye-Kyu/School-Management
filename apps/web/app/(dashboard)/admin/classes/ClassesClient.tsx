@@ -5,6 +5,13 @@ import { useRouter } from 'next/navigation';
 import { apiFetch } from '@/lib/api';
 import { CreateClassInput } from '@school-manager/types';
 import { useConfirm, useToast } from '@/components/ui/Feedback';
+import { Field, inputClass } from '@/components/ui/Field';
+import { ErrorSummary } from '@/components/ui/ErrorSummary';
+import { Button } from '@/components/ui/Button';
+import { fieldErrors, type FieldErrors } from '@/lib/forms/fieldErrors';
+
+const LABELS = { name: 'Name', gradeLevel: 'Grade level', stream: 'Stream' };
+const IDS = { name: 'class-name', gradeLevel: 'class-grade-level', stream: 'class-stream' };
 
 type ClassRow = { id: string; name: string; grade_level: number; stream: string | null };
 type TeacherOption = { id: string; full_name: string; is_class_teacher_of: string | null };
@@ -24,19 +31,29 @@ export default function ClassesClient({
   const [name, setName] = useState('');
   const [gradeLevel, setGradeLevel] = useState('');
   const [stream, setStream] = useState('');
-  const [error, setError] = useState('');
+  const [errors, setErrors] = useState<FieldErrors>({});
+  const [serverError, setServerError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
 
   async function handleCreate(e: React.FormEvent) {
     e.preventDefault();
-    setError('');
+    setServerError(null);
 
     const result = CreateClassInput.safeParse({
-      name,
+      name: name.trim(),
       gradeLevel: Number(gradeLevel),
-      stream: stream || undefined,
+      stream: stream.trim() || undefined,
     });
-    if (!result.success) { setError(result.error.issues[0]?.message ?? 'Invalid input'); return; }
+    const next: FieldErrors = result.success ? {} : fieldErrors(result.error, {
+      name: 'Enter the class name, e.g. Grade 5 Blue',
+      gradeLevel: 'Enter a whole number from 0 to 20',
+      stream: 'Keep the stream to 50 characters or fewer',
+    });
+    // The schema coerces, and Number('') is 0, so a blank grade level would
+    // otherwise pass as grade 0.
+    if (gradeLevel.trim() === '') next.gradeLevel = 'Enter the grade level, e.g. 5';
+    setErrors(next);
+    if (!result.success || Object.keys(next).length > 0) return;
 
     setLoading(true);
     try {
@@ -47,9 +64,10 @@ export default function ClassesClient({
       setClasses((prev) => [...prev, created].sort((a, b) => a.grade_level - b.grade_level || a.name.localeCompare(b.name)));
       setShowForm(false);
       setName(''); setGradeLevel(''); setStream('');
+      toast.success(`${created.name} created`);
       router.refresh();
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to create class');
+      setServerError(err instanceof Error ? err.message : 'Could not create the class. Please try again.');
     } finally {
       setLoading(false);
     }
@@ -114,32 +132,20 @@ export default function ClassesClient({
       </button>
 
       {showForm && (
-        <form onSubmit={handleCreate} className="bg-white border border-slate-200 rounded-lg p-5 space-y-4 max-w-md">
-          {error && <p role="alert" className="text-sm text-red-600">{error}</p>}
-          <div>
-            <label htmlFor="class-name" className="block text-sm font-medium text-slate-700">Name</label>
-            <input id="class-name" value={name} onChange={(e) => setName(e.target.value)} required placeholder="Grade 5 Blue"
-              aria-label="Name"
-              className="mt-1 block w-full rounded-md border border-slate-300 px-3 py-2 text-sm" />
+        <form onSubmit={handleCreate} noValidate className="bg-white border border-slate-200 rounded-lg p-5 space-y-4 max-w-md">
+          <ErrorSummary errors={errors} labels={LABELS} ids={IDS} message={serverError} />
+          <Field id={IDS.name} label={LABELS.name} error={errors.name} required>
+            {(p) => <input {...p} value={name} onChange={(e) => setName(e.target.value)} placeholder="Grade 5 Blue" className={inputClass} />}
+          </Field>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <Field id={IDS.gradeLevel} label={LABELS.gradeLevel} hint="0 to 20" error={errors.gradeLevel} required>
+              {(p) => <input {...p} type="number" inputMode="numeric" min={0} max={20} value={gradeLevel} onChange={(e) => setGradeLevel(e.target.value)} className={inputClass} />}
+            </Field>
+            <Field id={IDS.stream} label={`${LABELS.stream} (optional)`} error={errors.stream}>
+              {(p) => <input {...p} value={stream} onChange={(e) => setStream(e.target.value)} placeholder="Blue" className={inputClass} />}
+            </Field>
           </div>
-          <div className="grid grid-cols-2 gap-3">
-            <div>
-              <label htmlFor="class-grade-level" className="block text-sm font-medium text-slate-700">Grade level</label>
-              <input id="class-grade-level" type="number" min={0} max={20} value={gradeLevel} onChange={(e) => setGradeLevel(e.target.value)} required
-                aria-label="Grade level"
-                className="mt-1 block w-full rounded-md border border-slate-300 px-3 py-2 text-sm" />
-            </div>
-            <div>
-              <label htmlFor="class-stream" className="block text-sm font-medium text-slate-700">Stream (optional)</label>
-              <input id="class-stream" value={stream} onChange={(e) => setStream(e.target.value)} placeholder="Blue"
-                aria-label="Stream (optional)"
-                className="mt-1 block w-full rounded-md border border-slate-300 px-3 py-2 text-sm" />
-            </div>
-          </div>
-          <button type="submit" disabled={loading}
-            className="bg-slate-900 text-white px-4 py-2 rounded-md text-sm disabled:opacity-50">
-            {loading ? 'Creating…' : 'Create class'}
-          </button>
+          <Button type="submit" loading={loading} loadingText="Creating…">Create class</Button>
         </form>
       )}
 

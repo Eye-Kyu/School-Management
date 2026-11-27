@@ -6,6 +6,14 @@ import { apiFetch } from '@/lib/api';
 import { CreateTeacherInput } from '@school-manager/types';
 import { Badge } from '@school-manager/ui';
 import { useConfirm, useToast } from '@/components/ui/Feedback';
+import { Field, inputClass } from '@/components/ui/Field';
+import { ErrorSummary } from '@/components/ui/ErrorSummary';
+import { Button } from '@/components/ui/Button';
+import { fieldErrors, type FieldErrors } from '@/lib/forms/fieldErrors';
+import { normalizePhone, PHONE_HINT } from '@/lib/forms/phone';
+
+const LABELS = { fullName: 'Full name', email: 'Email', phone: 'Phone', staffNo: 'Staff number', departmentId: 'Department' };
+const IDS = { fullName: 'teacher-name', email: 'teacher-email', phone: 'teacher-phone', staffNo: 'teacher-staff-no', departmentId: 'teacher-dept' };
 
 type Department = { id: string; name: string };
 type TeacherRow = {
@@ -33,7 +41,8 @@ export default function TeachersClient({
   const [staffNo, setStaffNo] = useState('');
   const [departmentId, setDepartmentId] = useState('');
   const [tempPassword, setTempPassword] = useState('');
-  const [error, setError] = useState('');
+  const [errors, setErrors] = useState<FieldErrors>({});
+  const [serverError, setServerError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [filterDept, setFilterDept] = useState('');
 
@@ -43,15 +52,24 @@ export default function TeachersClient({
 
   async function handleCreate(e: React.FormEvent) {
     e.preventDefault();
-    setError('');
+    setServerError(null);
     const result = CreateTeacherInput.safeParse({
-      fullName,
-      email: email || undefined,
-      phone: phone || undefined,
-      staffNo,
+      fullName: fullName.trim(),
+      email: email.trim() || undefined,
+      phone: normalizePhone(phone) || undefined,
+      staffNo: staffNo.trim(),
       departmentId: departmentId || undefined,
     });
-    if (!result.success) { setError(result.error.issues[0]?.message ?? 'Invalid'); return; }
+    if (!result.success) {
+      setErrors(fieldErrors(result.error, {
+        fullName: 'Enter the teacher’s full name (at least 2 characters)',
+        email: 'Enter a valid email address, e.g. name@school.ac.ke',
+        phone: `Enter a valid phone number, ${PHONE_HINT}`,
+        staffNo: 'Enter the staff number',
+      }));
+      return;
+    }
+    setErrors({});
 
     setLoading(true);
     try {
@@ -66,9 +84,10 @@ export default function TeachersClient({
       }]);
       setShowForm(false);
       setFullName(''); setEmail(''); setPhone(''); setStaffNo(''); setDepartmentId('');
+      toast.success(`${created.user?.full_name ?? 'Teacher'} added`);
       router.refresh();
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed');
+      setServerError(err instanceof Error ? err.message : 'Could not add the teacher. Please try again.');
     } finally { setLoading(false); }
   }
 
@@ -134,46 +153,33 @@ export default function TeachersClient({
       </div>
 
       {showForm && (
-        <form onSubmit={handleCreate} className="bg-white border border-slate-200 rounded-lg p-5 space-y-4 max-w-md">
-          {error && <p className="text-sm text-red-600">{error}</p>}
-          <div>
-            <label className="block text-sm font-medium text-slate-700">Full name</label>
-            <input value={fullName} onChange={(e) => setFullName(e.target.value)} required
-              className="mt-1 block w-full rounded-md border border-slate-300 px-3 py-2 text-sm" />
+        <form onSubmit={handleCreate} noValidate className="bg-white border border-slate-200 rounded-lg p-5 space-y-4 max-w-md">
+          <ErrorSummary errors={errors} labels={LABELS} ids={IDS} message={serverError} />
+          <Field id={IDS.fullName} label={LABELS.fullName} error={errors.fullName} required>
+            {(p) => <input {...p} value={fullName} onChange={(e) => setFullName(e.target.value)} autoComplete="off" className={inputClass} />}
+          </Field>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <Field id={IDS.email} label={`${LABELS.email} (optional)`} error={errors.email}>
+              {(p) => <input {...p} type="email" inputMode="email" autoCapitalize="none" spellCheck={false} value={email} onChange={(e) => setEmail(e.target.value)} className={inputClass} />}
+            </Field>
+            <Field id={IDS.phone} label={`${LABELS.phone} (optional)`} hint={PHONE_HINT} error={errors.phone}>
+              {(p) => <input {...p} type="tel" value={phone} onChange={(e) => setPhone(e.target.value)} className={inputClass} />}
+            </Field>
           </div>
-          <div className="grid grid-cols-2 gap-3">
-            <div>
-              <label className="block text-sm font-medium text-slate-700">Email</label>
-              <input type="email" value={email} onChange={(e) => setEmail(e.target.value)}
-                className="mt-1 block w-full rounded-md border border-slate-300 px-3 py-2 text-sm" />
-            </div>
-            <div>
-              <label className="block text-sm font-medium text-slate-700">Phone</label>
-              <input type="tel" value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="+254..."
-                className="mt-1 block w-full rounded-md border border-slate-300 px-3 py-2 text-sm" />
-            </div>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <Field id={IDS.staffNo} label={LABELS.staffNo} error={errors.staffNo} required>
+              {(p) => <input {...p} value={staffNo} onChange={(e) => setStaffNo(e.target.value)} className={inputClass} />}
+            </Field>
+            <Field id={IDS.departmentId} label={`${LABELS.departmentId} (optional)`} error={errors.departmentId}>
+              {(p) => (
+                <select {...p} value={departmentId} onChange={(e) => setDepartmentId(e.target.value)} className={inputClass}>
+                  <option value="">None</option>
+                  {departments.map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}
+                </select>
+              )}
+            </Field>
           </div>
-          <div className="grid grid-cols-2 gap-3">
-            <div>
-              <label className="block text-sm font-medium text-slate-700">Staff number</label>
-              <input value={staffNo} onChange={(e) => setStaffNo(e.target.value)} required
-                className="mt-1 block w-full rounded-md border border-slate-300 px-3 py-2 text-sm" />
-            </div>
-            <div>
-              <label className="block text-sm font-medium text-slate-700">Department</label>
-              <select value={departmentId} onChange={(e) => setDepartmentId(e.target.value)}
-                className="mt-1 block w-full rounded-md border border-slate-300 px-3 py-2 text-sm">
-                <option value="">None</option>
-                {departments.map((d) => (
-                  <option key={d.id} value={d.id}>{d.name}</option>
-                ))}
-              </select>
-            </div>
-          </div>
-          <button type="submit" disabled={loading}
-            className="bg-slate-900 text-white px-4 py-2 rounded-md text-sm disabled:opacity-50">
-            {loading ? 'Creating…' : 'Create teacher'}
-          </button>
+          <Button type="submit" loading={loading} loadingText="Adding…">Add teacher</Button>
         </form>
       )}
 

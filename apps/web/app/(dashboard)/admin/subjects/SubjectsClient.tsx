@@ -5,6 +5,13 @@ import { useRouter } from 'next/navigation';
 import { apiFetch } from '@/lib/api';
 import { CreateSubjectInput } from '@school-manager/types';
 import { useConfirm, useToast } from '@/components/ui/Feedback';
+import { Field, inputClass } from '@/components/ui/Field';
+import { ErrorSummary } from '@/components/ui/ErrorSummary';
+import { Button } from '@/components/ui/Button';
+import { fieldErrors, type FieldErrors } from '@/lib/forms/fieldErrors';
+
+const LABELS = { name: 'Name', code: 'Code' };
+const IDS = { name: 'subject-name', code: 'subject-code' };
 
 type SubjectRow = { id: string; name: string; code: string };
 
@@ -14,14 +21,22 @@ export default function SubjectsClient({ initialSubjects }: { initialSubjects: S
   const [showForm, setShowForm] = useState(false);
   const [name, setName] = useState('');
   const [code, setCode] = useState('');
-  const [error, setError] = useState('');
+  const [errors, setErrors] = useState<FieldErrors>({});
+  const [serverError, setServerError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
 
   async function handleCreate(e: React.FormEvent) {
     e.preventDefault();
-    setError('');
-    const result = CreateSubjectInput.safeParse({ name, code: code.toUpperCase() });
-    if (!result.success) { setError(result.error.issues[0]?.message ?? 'Invalid'); return; }
+    setServerError(null);
+    const result = CreateSubjectInput.safeParse({ name: name.trim(), code: code.trim().toUpperCase() });
+    if (!result.success) {
+      setErrors(fieldErrors(result.error, {
+        name: 'Enter the subject name, e.g. Mathematics',
+        code: (i) => (i.code === 'invalid_string' ? 'Use only capital letters, numbers and _ (no spaces)' : i.code === 'too_big' ? 'Keep the code to 20 characters or fewer' : 'Enter a short code, e.g. MATH'),
+      }));
+      return;
+    }
+    setErrors({});
 
     setLoading(true);
     try {
@@ -31,9 +46,10 @@ export default function SubjectsClient({ initialSubjects }: { initialSubjects: S
       });
       setSubjects((prev) => [...prev, created].sort((a, b) => a.name.localeCompare(b.name)));
       setShowForm(false); setName(''); setCode('');
+      toast.success(`${created.name} added`);
       router.refresh();
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed');
+      setServerError(err instanceof Error ? err.message : 'Could not add the subject. Please try again.');
     } finally { setLoading(false); }
   }
 
@@ -57,24 +73,17 @@ export default function SubjectsClient({ initialSubjects }: { initialSubjects: S
       </button>
 
       {showForm && (
-        <form onSubmit={handleCreate} className="bg-white border border-slate-200 rounded-lg p-5 space-y-4 max-w-md">
-          {error && <p className="text-sm text-red-600">{error}</p>}
-          <div className="grid grid-cols-2 gap-3">
-            <div>
-              <label className="block text-sm font-medium text-slate-700">Name</label>
-              <input value={name} onChange={(e) => setName(e.target.value)} required placeholder="Mathematics"
-                className="mt-1 block w-full rounded-md border border-slate-300 px-3 py-2 text-sm" />
-            </div>
-            <div>
-              <label className="block text-sm font-medium text-slate-700">Code</label>
-              <input value={code} onChange={(e) => setCode(e.target.value.toUpperCase())} required placeholder="MATH"
-                className="mt-1 block w-full rounded-md border border-slate-300 px-3 py-2 text-sm uppercase" />
-            </div>
+        <form onSubmit={handleCreate} noValidate className="bg-white border border-slate-200 rounded-lg p-5 space-y-4 max-w-md">
+          <ErrorSummary errors={errors} labels={LABELS} ids={IDS} message={serverError} />
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <Field id={IDS.name} label={LABELS.name} error={errors.name} required>
+              {(p) => <input {...p} value={name} onChange={(e) => setName(e.target.value)} placeholder="Mathematics" className={inputClass} />}
+            </Field>
+            <Field id={IDS.code} label={LABELS.code} hint="Capitals, numbers and _ only" error={errors.code} required>
+              {(p) => <input {...p} value={code} onChange={(e) => setCode(e.target.value.toUpperCase())} placeholder="MATH" autoCapitalize="characters" spellCheck={false} className={`${inputClass} uppercase`} />}
+            </Field>
           </div>
-          <button type="submit" disabled={loading}
-            className="bg-slate-900 text-white px-4 py-2 rounded-md text-sm disabled:opacity-50">
-            {loading ? 'Creating…' : 'Create subject'}
-          </button>
+          <Button type="submit" loading={loading} loadingText="Adding…">Add subject</Button>
         </form>
       )}
 

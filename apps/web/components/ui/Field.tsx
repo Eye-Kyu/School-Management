@@ -25,19 +25,23 @@ type ControlProps = {
 };
 
 export function Field({
+  id: idProp,
   label,
   hint,
   error,
   required,
   children,
 }: {
+  /** Set when an <ErrorSummary> links here; otherwise an id is generated. */
+  id?: string;
   label: string;
   hint?: string;
   error?: string | null;
   required?: boolean;
   children: (control: ControlProps) => React.ReactNode;
 }) {
-  const id = useId();
+  const generated = useId();
+  const id = idProp ?? generated;
   const hintId = `${id}-hint`;
   const errorId = `${id}-error`;
   const describedBy = [hint ? hintId : null, error ? errorId : null].filter(Boolean).join(' ') || undefined;

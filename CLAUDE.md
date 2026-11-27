@@ -583,6 +583,17 @@ older code still hand-rolls these; don't refactor a page purely to adopt them.
   layouts excepted), `Icon.tsx` (inline SVG set; **no emoji/unicode glyphs
   as icons**), `Toggle.tsx`.
 - `lib/hooks/useEscapeKey.ts` for any hand-rolled overlay.
+- **Form pattern** (see `admin/terms/TermsClient.tsx`,
+  `parent/absence-requests/AbsenceRequestsClient.tsx`): `<form noValidate>`,
+  `schema.safeParse()` → `fieldErrors(error, { field: 'plain-language message' })`
+  (`lib/forms/fieldErrors.ts`; the shared schemas' own messages are
+  developer-facing, so word them per form) → `<Field id error>` per field +
+  `<ErrorSummary errors labels ids message={serverError}>` at the top. Keep
+  the submit button **enabled** and explain on submit; never disable it
+  until the form is valid. Run phone input through `normalizePhone()`
+  (`lib/forms/phone.ts`) before validating, so `0712 345 678` is accepted.
+  Watch `z.coerce.number()` fields: `Number('')` is `0`, so check blank
+  explicitly.
 - Rules the kit encodes: controls use `rounded-lg`; icon-only buttons need
   an `aria-label`; text no lighter than `slate-500` on white (`slate-300`
   fails contrast); page titles are `text-2xl` via `PageHeader`.

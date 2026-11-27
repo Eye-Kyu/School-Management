@@ -9,6 +9,7 @@ import { EmailLoginInput } from '@school-manager/types';
 import posthog from 'posthog-js';
 import { safeInternalPath } from '@/lib/utils/safeRedirect';
 import { Button } from '@/components/ui/Button';
+import { normalizePhone, PHONE_HINT } from '@/lib/forms/phone';
 
 type Tab = 'email' | 'phone';
 
@@ -125,12 +126,16 @@ function LoginPageInner() {
   async function handleSendOtp(e: React.FormEvent) {
     e.preventDefault();
     setError('');
-    if (!phone.match(/^\+\d{7,15}$/)) {
-      setError('Phone must be E.164 format e.g. +254700000000');
+    // Accept 0712 345 678 etc.; Supabase needs +254712345678. The normalised
+    // number is kept in state so verifyOtp() uses the same one.
+    const normalized = normalizePhone(phone);
+    if (!normalized.match(/^\+\d{7,15}$/)) {
+      setError(`Enter a valid phone number, ${PHONE_HINT}`);
       return;
     }
+    setPhone(normalized);
     setLoading(true);
-    const { error: authError } = await supabase.auth.signInWithOtp({ phone });
+    const { error: authError } = await supabase.auth.signInWithOtp({ phone: normalized });
     setLoading(false);
     if (authError) { setError(authError.message); return; }
     setOtpSent(true);
@@ -252,11 +257,11 @@ function LoginPageInner() {
               id="phone" type="tel" required value={phone}
               autoComplete="tel" aria-describedby="phone-hint"
               onChange={(e) => setPhone(e.target.value)}
-              placeholder="+254700000000"
+              placeholder="0712 345 678"
               className="mt-1 block w-full rounded-md border border-slate-300 px-3 py-2
                          text-base sm:text-sm focus:border-slate-500 focus:outline-none focus:ring-2 focus:ring-slate-300"
             />
-            <p id="phone-hint" className="mt-1 text-sm text-slate-600">Include the country code, e.g. +254700000000</p>
+            <p id="phone-hint" className="mt-1 text-sm text-slate-600">{PHONE_HINT}</p>
           </div>
           <Button type="submit" loading={loading} loadingText="Sending…" className="w-full">
             Send OTP
