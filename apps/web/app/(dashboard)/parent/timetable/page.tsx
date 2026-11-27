@@ -1,8 +1,14 @@
 import { createClient } from '@/lib/supabase/server';
 import { todayEnum, formatTime, groupByDay, DAY_LABELS, DAYS, type Day } from '@/lib/utils/days';
 import BackButton from '@/components/BackButton';
+import { pickActiveChild } from '@/lib/parent/activeChild';
+import { getSavedChildId } from '@/lib/parent/getActiveChildId';
 
-export default async function ParentTimetablePage() {
+export default async function ParentTimetablePage({
+  searchParams,
+}: {
+  searchParams: { studentId?: string };
+}) {
   const supabase = createClient();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return null;
@@ -23,7 +29,7 @@ export default async function ParentTimetablePage() {
     : { data: [] };
 
   const students = (guardianLinks ?? []).map((g: any) => g.student).filter(Boolean);
-  const firstStudent = students[0];
+  const firstStudent = pickActiveChild<any>(students, [searchParams.studentId, getSavedChildId()]);
   const classId = firstStudent?.current_class_id;
 
   const { data: weekSlots } = classId

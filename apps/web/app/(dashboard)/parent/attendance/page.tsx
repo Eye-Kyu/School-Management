@@ -1,5 +1,7 @@
 import { createClient } from '@/lib/supabase/server';
 import BackButton from '@/components/BackButton';
+import { pickActiveChild } from '@/lib/parent/activeChild';
+import { getSavedChildId } from '@/lib/parent/getActiveChildId';
 import { fetchAttendanceData } from '@/lib/attendance/fetchAttendanceData';
 import { calculateAttendanceRate } from '@school-manager/types';
 
@@ -10,7 +12,11 @@ const STATUS_STYLE: Record<string, string> = {
   EXCUSED: 'bg-slate-100 text-slate-600',
 };
 
-export default async function ParentAttendancePage() {
+export default async function ParentAttendancePage({
+  searchParams,
+}: {
+  searchParams: { studentId?: string };
+}) {
   const supabase = createClient();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return null;
@@ -29,7 +35,7 @@ export default async function ParentAttendancePage() {
     : { data: [] };
 
   const students = (guardianLinks ?? []).map((g: any) => g.student).filter(Boolean);
-  const firstStudent = students[0];
+  const firstStudent = pickActiveChild<any>(students, [searchParams.studentId, getSavedChildId()]);
 
   const { data: currentTerm } = await supabase
     .from('terms')

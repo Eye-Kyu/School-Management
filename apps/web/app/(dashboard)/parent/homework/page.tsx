@@ -1,5 +1,7 @@
 import { createClient } from '@/lib/supabase/server';
 import BackButton from '@/components/BackButton';
+import { pickActiveChild } from '@/lib/parent/activeChild';
+import { getSavedChildId } from '@/lib/parent/getActiveChildId';
 
 type Assignment = {
   id: string;
@@ -19,11 +21,15 @@ function isOverdue(dueDate: string, completedAt: string | null) {
   return new Date(dueDate) < new Date(new Date().toDateString());
 }
 
-export default async function ParentHomeworkPage() {
+export default async function ParentHomeworkPage({
+  searchParams,
+}: {
+  searchParams: { studentId?: string };
+}) {
   const supabase = createClient();
   const { data: { user } } = await supabase.auth.getUser();
 
-  // Find parent's user row → guardian rows → first child → child's class
+  // Find parent's user row → guardian rows → chosen child → child's class
   const { data: userRow } = await supabase
     .from('users').select('id').eq('auth_id', user?.id ?? '').maybeSingle();
 
@@ -31,7 +37,10 @@ export default async function ParentHomeworkPage() {
     ? await supabase.from('guardians').select('student_id').eq('user_id', userRow.id)
     : { data: [] };
 
-  const studentId = guardianRows?.[0]?.student_id ?? null;
+  const studentId = pickActiveChild(
+    (guardianRows ?? []).map((g) => ({ id: g.student_id as string })),
+    [searchParams.studentId, getSavedChildId()],
+  )?.id ?? null;
 
   const { data: studentRow } = studentId
     ? await supabase.from('students').select('id, current_class_id').eq('id', studentId).maybeSingle()

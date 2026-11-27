@@ -1,6 +1,8 @@
 import Link from 'next/link';
 import { createClient } from '@/lib/supabase/server';
 import BackButton from '@/components/BackButton';
+import { pickActiveChild } from '@/lib/parent/activeChild';
+import { getSavedChildId } from '@/lib/parent/getActiveChildId';
 
 export default async function ParentGradesPage({
   searchParams,
@@ -38,10 +40,8 @@ export default async function ParentGradesPage({
     .order('start_date', { ascending: false });
 
   const termId = searchParams.termId ?? currentTerm?.id ?? null;
-  const requestedStudentId = searchParams.studentId ?? null;
-  const isOwnChild = requestedStudentId != null && students.some((s: any) => s.id === requestedStudentId);
-  const activeStudentId = isOwnChild ? requestedStudentId : students[0]?.id ?? null;
-  const activeStudent = students.find((s: any) => s.id === activeStudentId) ?? students[0];
+  const activeStudent = pickActiveChild<any>(students, [searchParams.studentId, getSavedChildId()]);
+  const activeStudentId: string | null = activeStudent?.id ?? null;
 
   let scores: any[] = [];
   if (activeStudentId && termId) {
@@ -116,24 +116,7 @@ export default async function ParentGradesPage({
         </div>
       ) : (
         <>
-          {/* Child tabs (if multiple children) */}
-          {students.length > 1 && (
-            <div className="flex gap-2 flex-wrap">
-              {students.map((s: any) => (
-                <a
-                  key={s.id}
-                  href={`/parent/grades?studentId=${s.id}${termId ? `&termId=${termId}` : ''}`}
-                  className={`text-sm rounded-full px-3 py-1 font-medium transition-colors ${
-                    s.id === activeStudentId
-                      ? 'bg-violet-600 text-white'
-                      : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
-                  }`}
-                >
-                  {(s.user as any)?.full_name}
-                </a>
-              ))}
-            </div>
-          )}
+          {/* Which child: the top-bar ChildSwitcher, shared with the other per-child pages. */}
 
           {/* Term filter + report card link */}
           <div className="flex flex-wrap items-center justify-between gap-3">

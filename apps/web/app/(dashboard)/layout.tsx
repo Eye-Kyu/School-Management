@@ -5,6 +5,9 @@ import { ASSIST_MODE_COOKIE, verifyAssistTokenSync } from '@/lib/assistMode';
 import DashboardShell from './DashboardShell';
 import AssistModeBanner from './AssistModeBanner';
 import PostHogIdentify from '@/components/PostHogIdentify';
+import type { SwitcherChild } from '@/components/ChildSwitcher';
+import { pickActiveChild } from '@/lib/parent/activeChild';
+import { getSavedChildId } from '@/lib/parent/getActiveChildId';
 
 export default async function DashboardLayout({ children }: { children: React.ReactNode }) {
   // Always the real caller's own session — identity/chrome must reflect the
@@ -17,12 +20,27 @@ export default async function DashboardLayout({ children }: { children: React.Re
 
   const { data: userRow } = await supabase
     .from('users')
-    .select('full_name, role, avatar_url')
+    .select('id, full_name, role, avatar_url')
     .eq('auth_id', user.id)
     .maybeSingle();
 
   const displayName = userRow?.full_name ?? user.email ?? 'User';
   const role = userRow?.role as string | undefined;
+
+  // Parents with several children get a top-bar child switcher.
+  let parentChildren: SwitcherChild[] = [];
+  if (role === 'PARENT' && userRow?.id) {
+    const { data: links } = await supabase
+      .from('guardians')
+      .select('student:students!inner(id, user:users!inner(full_name))')
+      .eq('user_id', userRow.id);
+    parentChildren = (links ?? [])
+      .map((g: any) => g.student)
+      .filter(Boolean)
+      .map((s: any) => ({ id: s.id as string, name: (s.user?.full_name as string) ?? 'Child' }))
+      .sort((a, b) => a.name.localeCompare(b.name));
+  }
+  const activeChildId = pickActiveChild(parentChildren, [getSavedChildId()])?.id ?? null;
 
   const assistToken = cookies().get(ASSIST_MODE_COOKIE)?.value;
   const assistClaims = role === 'SUPER_ADMIN' ? verifyAssistTokenSync(assistToken) : null;
@@ -33,7 +51,13 @@ export default async function DashboardLayout({ children }: { children: React.Re
   }
 
   return (
-    <DashboardShell role={role ?? ''} displayName={displayName} avatarUrl={userRow?.avatar_url ?? null}>
+    <DashboardShell
+      role={role ?? ''}
+      displayName={displayName}
+      avatarUrl={userRow?.avatar_url ?? null}
+      parentChildren={parentChildren}
+      activeChildId={activeChildId}
+    >
       <PostHogIdentify />
       {assistClaims && (
         <AssistModeBanner

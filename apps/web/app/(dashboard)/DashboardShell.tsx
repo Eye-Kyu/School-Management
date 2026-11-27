@@ -5,6 +5,9 @@ import { usePathname } from 'next/navigation';
 import Link from 'next/link';
 import LogoutButton from './LogoutButton';
 import AvatarDropdown from '@/components/AvatarDropdown';
+import NotificationBell from '@/components/NotificationBell';
+import ChildSwitcher, { type SwitcherChild } from '@/components/ChildSwitcher';
+import { PER_CHILD_PATHS } from '@/lib/parent/activeChild';
 import { apiFetch } from '@/lib/api';
 import { useModuleAccess } from '@/lib/hooks/useModuleAccess';
 
@@ -28,6 +31,7 @@ const NAV: Record<string, NavItem[]> = {
     { href: '/admin/messages',      label: 'Messages' },
     { href: '/admin/documents',       label: 'Documents', moduleKey: 'document_library' },
     { href: '/admin/report-cards',    label: 'Report Cards', moduleKey: 'assessments' },
+    { href: '/admin/promote',         label: 'Promote students' },
     { href: '/admin/analytics',       label: 'Analytics' },
     { href: '/admin/behaviour',       label: 'Behaviour', moduleKey: 'behaviour_tracking' },
     { href: '/admin/prefects',        label: 'Prefects' },
@@ -91,16 +95,44 @@ const NAV: Record<string, NavItem[]> = {
   ],
 };
 
-// Admin has ~28 destinations: grouped so the sidebar scans in sections.
-// Grouping is presentation only; every href, label and module gate above is unchanged.
-const ADMIN_GROUPS: { title: string; hrefs: string[] }[] = [
+// Admin (~29) and teacher (~17) destinations are grouped so the sidebar scans
+// in sections. Grouping is presentation only; every href, label and module
+// gate above is unchanged. Anything not listed falls into a trailing "More".
+type NavGroup = { title: string; hrefs: string[] };
+
+const ADMIN_GROUPS: NavGroup[] = [
   { title: 'Overview', hrefs: ['/admin', '/admin/analytics', '/admin/setup'] },
   { title: 'People', hrefs: ['/admin/teachers', '/admin/departments', '/admin/students', '/admin/parents', '/admin/prefects', '/admin/prefect-powers', '/admin/substitutes'] },
-  { title: 'Teaching', hrefs: ['/admin/classes', '/admin/subjects', '/admin/terms', '/admin/timetable', '/admin/report-cards'] },
+  { title: 'Teaching', hrefs: ['/admin/classes', '/admin/subjects', '/admin/terms', '/admin/timetable', '/admin/report-cards', '/admin/promote'] },
   { title: 'Day to day', hrefs: ['/admin/attendance', '/admin/absence-requests', '/admin/behaviour', '/leaderboard', '/admin/permission-slips', '/admin/safety-tips'] },
   { title: 'Money', hrefs: ['/admin/fees', '/admin/payments'] },
   { title: 'Messages', hrefs: ['/admin/announcements', '/admin/events', '/admin/messages', '/admin/documents', '/admin/compliance'] },
 ];
+
+const TEACHER_GROUPS: NavGroup[] = [
+  { title: 'Overview', hrefs: ['/teacher', '/teacher/schedule', '/teacher/analytics'] },
+  { title: 'Attendance', hrefs: ['/teacher/attendance', '/teacher/attendance-remarks', '/teacher/absence-requests'] },
+  { title: 'Classwork & marks', hrefs: ['/teacher/assessments', '/teacher/gradebook', '/teacher/homework', '/teacher/assignments', '/teacher/quizzes'] },
+  { title: 'Behaviour', hrefs: ['/teacher/behaviour', '/teacher/behavior-incidents', '/leaderboard'] },
+  { title: 'Communication', hrefs: ['/messages', '/teacher/permission-slips', '/documents'] },
+];
+
+const ROLE_GROUPS: Record<string, NavGroup[]> = {
+  ADMIN: ADMIN_GROUPS,
+  TEACHER: TEACHER_GROUPS,
+};
+
+/**
+ * The nav item for the current page: the longest href that is the path or a
+ * parent of it, so /teacher/homework/123 highlights Homework, while the
+ * dashboard root (/teacher) only matches itself or pages with no item of
+ * their own.
+ */
+function activeHrefFor(pathname: string, hrefs: string[]): string | undefined {
+  return hrefs
+    .filter((h) => pathname === h || pathname.startsWith(h + '/'))
+    .sort((a, b) => b.length - a.length)[0];
+}
 
 function NavLink({
   href, label, active, onClick, badge,
@@ -134,11 +166,15 @@ export default function DashboardShell({
   role,
   displayName,
   avatarUrl,
+  parentChildren = [],
+  activeChildId = null,
   children,
 }: {
   role: string;
   displayName: string;
   avatarUrl?: string | null;
+  parentChildren?: SwitcherChild[];
+  activeChildId?: string | null;
   children: React.ReactNode;
 }) {
   const pathname = usePathname();
@@ -168,6 +204,11 @@ export default function DashboardShell({
       link.badgeKey === 'messages' ? { ...link, badge: msgUnread || undefined } : link,
     );
   const close = () => setSidebarOpen(false);
+  const activeHref = activeHrefFor(pathname, links.map((l) => l.href));
+  const showChildSwitcher =
+    role === 'PARENT' &&
+    parentChildren.length > 1 &&
+    PER_CHILD_PATHS.some((p) => pathname === p || pathname.startsWith(p + '/'));
 
   const renderLink = (link: NavItem & { badge?: number }) => (
     <NavLink
@@ -175,15 +216,16 @@ export default function DashboardShell({
       href={link.href}
       label={link.label}
       badge={link.badge}
-      active={pathname === link.href}
+      active={link.href === activeHref}
       onClick={close}
     />
   );
 
-  // Admin: sectioned. Every other role: one short list.
+  // Admin and teacher: sectioned. Every other role: one short list.
+  const groups = ROLE_GROUPS[role];
   const sections =
-    role === 'ADMIN'
-      ? ADMIN_GROUPS.map((g) => ({
+    groups
+      ? groups.map((g) => ({
           title: g.title,
           items: g.hrefs
             .map((h) => links.find((l) => l.href === h))
@@ -191,7 +233,7 @@ export default function DashboardShell({
         }))
           .concat([{
             title: 'More',
-            items: links.filter((l) => !ADMIN_GROUPS.some((g) => g.hrefs.includes(l.href))),
+            items: links.filter((l) => !groups.some((g) => g.hrefs.includes(l.href))),
           }])
           .filter((g) => g.items.length > 0)
       : [{ title: '', items: links }];
@@ -214,15 +256,19 @@ export default function DashboardShell({
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 6h16M4 12h16M4 18h16" />
             </svg>
           </button>
-          <Link href={NAV[role]?.[0]?.href ?? '/'} className="shell-wordmark" aria-label="School Manager, home">
+          <Link href={NAV[role]?.[0]?.href ?? '/'} className={`shell-wordmark truncate ${showChildSwitcher ? 'hidden sm:inline' : ''}`} aria-label="School Manager, home">
             School Manager
           </Link>
           {role && (
             <span className="shell-role hidden sm:inline-flex">{ROLE_LABEL[role] ?? role.toLowerCase()}</span>
           )}
         </div>
-        <div className="flex items-center gap-3">
-          <span className="text-sm text-slate-600 hidden sm:block truncate max-w-[160px]">{displayName}</span>
+        <div className="flex items-center gap-2 sm:gap-3 min-w-0">
+          {showChildSwitcher && (
+            <ChildSwitcher items={parentChildren} activeId={activeChildId} />
+          )}
+          <NotificationBell />
+          <span className="text-sm text-slate-600 hidden lg:block truncate max-w-[160px]">{displayName}</span>
           <AvatarDropdown name={displayName} avatarUrl={avatarUrl} role={role} />
         </div>
       </header>
