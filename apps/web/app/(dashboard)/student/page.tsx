@@ -133,7 +133,7 @@ export default async function StudentHomePage() {
         <section aria-labelledby="today-heading">
           <div className="flex items-baseline justify-between gap-4 mb-4">
             <h2 id="today-heading" className="text-xl font-semibold">Today&apos;s classes</h2>
-            <Link href="/student/timetable" className="link text-sm font-semibold">Full timetable</Link>
+            <Link href="/student/timetable" className="link text-base sm:text-sm font-semibold">Full timetable</Link>
           </div>
           {slots.length === 0 ? (
             <div className="ruled-page">
@@ -149,7 +149,7 @@ export default async function StudentHomePage() {
                   <span className="lesson-time tabular">{formatTime(s.start_time)}</span>
                   <span className="lesson-label min-w-0">
                     <span className="block font-semibold text-lg leading-tight truncate">{s.subject?.name}</span>
-                    <span className="block text-sm text-slate-600 truncate">
+                    <span className="block text-base sm:text-sm text-slate-600 truncate">
                       {[s.teacher?.user?.full_name, s.room && (/^\d/.test(s.room) ? `Room ${s.room}` : s.room)].filter(Boolean).join(', ')}
                     </span>
                   </span>
@@ -164,14 +164,14 @@ export default async function StudentHomePage() {
           {/* Attendance */}
           <Link href="/student/attendance" className="student-card group block">
             <div className={`${attTone} px-6 pt-5 pb-6`}>
-              <p className="text-sm font-semibold">Attendance, {currentTerm?.name ?? 'current term'}</p>
+              <p className="text-base sm:text-sm font-semibold">Attendance, {currentTerm?.name ?? 'current term'}</p>
               <p className="text-6xl font-semibold tracking-tight tabular mt-2">
                 {attRate !== null ? `${attRate}%` : '—'}
               </p>
             </div>
             <div className="px-6 py-4 space-y-3">
               {todayAttendance ? (
-                <p className="text-sm flex flex-wrap items-center gap-2">
+                <p className="text-base sm:text-sm flex flex-wrap items-center gap-2">
                   <span className={`inline-flex px-2.5 py-0.5 rounded-full text-xs font-semibold ${
                     todayAttendance.status === 'PRESENT' ? 'bg-emerald-100 text-emerald-800'
                     : todayAttendance.status === 'LATE' ? 'bg-amber-100 text-amber-800'
@@ -185,10 +185,10 @@ export default async function StudentHomePage() {
                   </span>
                 </p>
               ) : (
-                <p className="text-sm text-slate-600">Attendance not yet marked for today.</p>
+                <p className="text-base sm:text-sm text-slate-600">Attendance not yet marked for today.</p>
               )}
               {attOverall.total_school_days === 0 ? (
-                <p className="text-sm text-slate-600">No attendance recorded yet.</p>
+                <p className="text-base sm:text-sm text-slate-600">No attendance recorded yet.</p>
               ) : (
                 <dl className="grid grid-cols-3 gap-2 text-center">
                   <div className="rounded-xl bg-emerald-50 py-2">
@@ -210,9 +210,9 @@ export default async function StudentHomePage() {
 
           {/* Grades */}
           <Link href="/student/grades" className="student-card student-card--manila group block px-6 py-5">
-            <p className="text-sm font-semibold text-slate-700">Report card, {currentTerm?.name ?? 'current term'}</p>
+            <p className="text-base sm:text-sm font-semibold text-slate-700">Report card, {currentTerm?.name ?? 'current term'}</p>
             <p className="text-2xl font-semibold mt-1">My grades</p>
-            <p className="text-sm text-slate-700 mt-1">View assessment results and scores.</p>
+            <p className="text-base sm:text-sm text-slate-700 mt-1">View assessment results and scores.</p>
           </Link>
         </div>
       </div>

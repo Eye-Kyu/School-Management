@@ -46,7 +46,7 @@ export default async function ParentPermissionSlipsPage() {
         <BackButton href="/parent" />
         <div>
           <h1 className="text-2xl font-semibold">Permission slips</h1>
-          <p className="text-sm text-slate-500 mt-0.5">Sign permission slips for your child using the code from the school.</p>
+          <p className="text-base sm:text-sm text-slate-500 mt-0.5">Sign permission slips for your child using the code from the school.</p>
         </div>
       </div>
       <PermissionSlipSigner

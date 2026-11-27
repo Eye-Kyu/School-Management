@@ -40,7 +40,7 @@ export default async function StudentAssignmentsPage() {
         <BackButton href="/student" />
         <div>
           <h1 className="text-2xl font-semibold">Assignments</h1>
-          <p className="text-sm text-slate-500 mt-0.5">View and submit your assignments.</p>
+          <p className="text-base sm:text-sm text-slate-500 mt-0.5">View and submit your assignments.</p>
         </div>
       </div>
       <StudentAssignmentsClient

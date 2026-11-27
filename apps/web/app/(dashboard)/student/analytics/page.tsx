@@ -131,7 +131,7 @@ export default async function StudentAnalyticsPage({ searchParams }: { searchPar
         <BackButton href="/student" />
         <div>
           <h1 className="text-2xl font-semibold">My analytics</h1>
-          <p className="text-sm text-slate-500 mt-0.5">Performance overview for {selectedTermName}.</p>
+          <p className="text-base sm:text-sm text-slate-500 mt-0.5">Performance overview for {selectedTermName}.</p>
         </div>
       </div>
 
@@ -157,7 +157,7 @@ export default async function StudentAnalyticsPage({ searchParams }: { searchPar
             {subjectRows.sort((a, b) => (b.myAvg ?? 0) - (a.myAvg ?? 0)).map((s) => (
               <div key={s.name}>
                 <div className="flex items-baseline justify-between mb-1">
-                  <span className="text-sm font-medium text-slate-700">{s.name}</span>
+                  <span className="text-base sm:text-sm font-medium text-slate-700">{s.name}</span>
                   <span className={`text-xs font-semibold ${
                     s.myAvg == null ? 'text-slate-400' :
                     s.myAvg >= 70 ? 'text-emerald-600' : s.myAvg >= 50 ? 'text-amber-600' : 'text-rose-600'
@@ -192,7 +192,7 @@ export default async function StudentAnalyticsPage({ searchParams }: { searchPar
         <div className="flex items-center justify-between">
           <h2 className="font-semibold text-slate-800">Attendance</h2>
           {attRate != null && (
-            <span className={`text-sm font-bold ${attRate >= 80 ? 'text-emerald-600' : attRate >= 60 ? 'text-amber-600' : 'text-rose-600'}`}>
+            <span className={`text-base sm:text-sm font-bold ${attRate >= 80 ? 'text-emerald-600' : attRate >= 60 ? 'text-amber-600' : 'text-rose-600'}`}>
               {attRate.toFixed(1)}% overall
             </span>
           )}

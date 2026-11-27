@@ -178,14 +178,14 @@ export default async function ParentHomePage() {
                       <Link href="/parent/attendance" className="folder-link">
                         <span className="folder-tab truncate">{(s.user as any)?.full_name}</span>
                         {todayRow ? (
-                          <span className="flex flex-wrap items-center gap-2 text-sm mt-3">
+                          <span className="flex flex-wrap items-center gap-2 text-base sm:text-sm mt-3">
                             <span className={`inline-flex px-2.5 py-0.5 rounded-full text-xs font-semibold ${statusPill(todayRow.status)}`}>
                               {statusLabel(todayRow.status)} today
                             </span>
                             <span className="text-slate-500 text-xs">updated {timeOf(todayRow.updated_at)}</span>
                           </span>
                         ) : (
-                          <span className="block text-sm text-slate-600 mt-3">Not yet marked for today.</span>
+                          <span className="block text-base sm:text-sm text-slate-600 mt-3">Not yet marked for today.</span>
                         )}
                       </Link>
                       {childBadges.length > 0 && <RoleBadgeList badges={childBadges} className="mt-3" />}
@@ -203,21 +203,21 @@ export default async function ParentHomePage() {
                 <h2 id="classes-heading" className="text-lg font-semibold">
                   {childFirstName ? `${childFirstName}'s classes today` : "Today's classes"}
                 </h2>
-                <Link href="/parent/timetable" className="link text-sm font-semibold">Timetable</Link>
+                <Link href="/parent/timetable" className="link text-base sm:text-sm font-semibold">Timetable</Link>
               </div>
               <div className="sheet overflow-hidden">
-                <p className="px-5 py-3 text-sm text-slate-600 border-b border-slate-200">{DAY_LABELS[today]}</p>
+                <p className="px-5 py-3 text-base sm:text-sm text-slate-600 border-b border-slate-200">{DAY_LABELS[today]}</p>
                 {slots.length === 0 ? (
-                  <p className="px-5 py-8 text-sm text-slate-600">No classes today.</p>
+                  <p className="px-5 py-8 text-base sm:text-sm text-slate-600">No classes today.</p>
                 ) : (
                   <ol>
                     {slots.map((s) => (
                       <li key={s.id} className="grid grid-cols-[5rem_minmax(0,1fr)] gap-4 px-5 py-3 border-b border-slate-100 last:border-b-0">
-                        <span className="text-sm text-slate-600 tabular">{formatTime(s.start_time)}</span>
+                        <span className="text-base sm:text-sm text-slate-600 tabular">{formatTime(s.start_time)}</span>
                         <span className="min-w-0">
                           <span className="block font-semibold truncate">{s.subject?.name}</span>
                           {s.teacher?.user?.full_name && (
-                            <span className="block text-sm text-slate-600 truncate">{s.teacher.user.full_name}</span>
+                            <span className="block text-base sm:text-sm text-slate-600 truncate">{s.teacher.user.full_name}</span>
                           )}
                         </span>
                       </li>
@@ -230,11 +230,11 @@ export default async function ParentHomePage() {
             <div className="space-y-4">
               {/* Fee statement: the figure parents look for first */}
               <Link href="/parent/fees" className="statement">
-                <span className="text-sm font-semibold text-slate-600">Fee balance</span>
+                <span className="text-base sm:text-sm font-semibold text-slate-600">Fee balance</span>
                 <span className={`block text-4xl font-semibold tracking-tight tabular mt-1 ${totalOutstanding > 0 ? 'text-rose-700' : 'text-emerald-700'}`}>
                   {currency} {totalOutstanding.toLocaleString()}
                 </span>
-                <span className="block text-sm text-slate-700 mt-1">
+                <span className="block text-base sm:text-sm text-slate-700 mt-1">
                   {totalOutstanding > 0 ? 'outstanding balance' : 'all fees paid'}
                 </span>
                 <span className="block text-sm text-slate-500 mt-3 pt-3 border-t border-slate-200">
@@ -247,27 +247,27 @@ export default async function ParentHomePage() {
               {/* Attendance, for a single linked child */}
               {students.length === 1 && (
                 <Link href="/parent/attendance" className="statement">
-                  <span className="text-sm font-semibold text-slate-600">Attendance, {currentTerm?.name ?? 'current term'}</span>
+                  <span className="text-base sm:text-sm font-semibold text-slate-600">Attendance, {currentTerm?.name ?? 'current term'}</span>
                   <span className="block text-4xl font-semibold tracking-tight tabular mt-1">
                     {attRate !== null ? `${attRate}%` : '—'}
                   </span>
                   {(() => {
                     const todayRow = todayByStudent.get(firstStudent.id) as { status: string; updated_at: string } | undefined;
                     return todayRow ? (
-                      <span className="flex flex-wrap items-center gap-2 text-sm mt-2">
+                      <span className="flex flex-wrap items-center gap-2 text-base sm:text-sm mt-2">
                         <span className={`inline-flex px-2.5 py-0.5 rounded-full text-xs font-semibold ${statusPill(todayRow.status)}`}>
                           {statusLabel(todayRow.status)} today
                         </span>
                         <span className="text-slate-500 text-xs">updated {timeOf(todayRow.updated_at)}</span>
                       </span>
                     ) : (
-                      <span className="block text-sm text-slate-600 mt-2">Attendance not yet marked for today.</span>
+                      <span className="block text-base sm:text-sm text-slate-600 mt-2">Attendance not yet marked for today.</span>
                     );
                   })()}
                   {attTotal === 0 ? (
-                    <span className="block text-sm text-slate-600 mt-3 pt-3 border-t border-slate-200">No attendance recorded yet.</span>
+                    <span className="block text-base sm:text-sm text-slate-600 mt-3 pt-3 border-t border-slate-200">No attendance recorded yet.</span>
                   ) : (
-                    <span className="flex gap-5 text-sm mt-3 pt-3 border-t border-slate-200 tabular">
+                    <span className="flex gap-5 text-base sm:text-sm mt-3 pt-3 border-t border-slate-200 tabular">
                       <span className="text-emerald-800 font-semibold">{attPresent} present</span>
                       <span className="text-amber-800 font-semibold">{attLate} late</span>
                       <span className="text-rose-800 font-semibold">{attAbsent} absent</span>
@@ -278,11 +278,11 @@ export default async function ParentHomePage() {
 
               {/* Report card */}
               <Link href="/parent/grades" className="statement statement--manila">
-                <span className="text-sm font-semibold text-slate-700">Report card, {currentTerm?.name ?? 'current term'}</span>
+                <span className="text-base sm:text-sm font-semibold text-slate-700">Report card, {currentTerm?.name ?? 'current term'}</span>
                 <span className="block text-xl font-semibold mt-1">
                   {childFirstName ? `${childFirstName}'s grades` : 'Grades'}
                 </span>
-                <span className="block text-sm text-slate-700 mt-1">View assessment results and marks.</span>
+                <span className="block text-base sm:text-sm text-slate-700 mt-1">View assessment results and marks.</span>
               </Link>
             </div>
           </div>

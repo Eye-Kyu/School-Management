@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { createClient } from '@/lib/supabase/client';
 import posthog from 'posthog-js';
 import { Icon } from '@/components/ui/Icon';
+import { Button } from '@/components/ui/Button';
 
 type Slip = {
   id: string; title: string; description: string | null;
@@ -76,7 +77,7 @@ export default function PermissionSlipSigner({
 
   if (relevantSlips.length === 0) {
     return (
-      <div className="rounded-xl border border-dashed border-slate-200 bg-white p-10 text-center text-sm text-slate-400">
+      <div className="rounded-xl border border-dashed border-slate-200 bg-white p-10 text-center text-base sm:text-sm text-slate-400">
         No permission slips available at the moment.
       </div>
     );
@@ -95,7 +96,7 @@ export default function PermissionSlipSigner({
             <div className="flex items-start justify-between gap-3">
               <div>
                 <p className="font-semibold text-slate-800">{slip.title}</p>
-                {slip.description && <p className="text-sm text-slate-500 mt-0.5">{slip.description}</p>}
+                {slip.description && <p className="text-base sm:text-sm text-slate-500 mt-0.5">{slip.description}</p>}
                 {slip.response_deadline && (
                   <p className={`text-xs mt-1 ${isExpired ? 'text-rose-500' : 'text-slate-400'}`}>
                     {isExpired ? 'Deadline passed: ' : 'Deadline: '}{slip.response_deadline}
@@ -117,7 +118,7 @@ export default function PermissionSlipSigner({
                     <select
                       value={studentId}
                       onChange={(e) => setSelectedStudent((p) => ({ ...p, [slip.id]: e.target.value }))}
-                      className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm"
+                      className="w-full rounded-lg border border-slate-200 px-3 py-2 text-base sm:text-sm"
                     >
                       {eligible.map((s) => (
                         <option key={s.id} value={s.id}>{s.name}</option>
@@ -135,15 +136,16 @@ export default function PermissionSlipSigner({
                       onChange={(e) => setCodeInputs((p) => ({ ...p, [slip.id]: e.target.value.toUpperCase() }))}
                       maxLength={8}
                       placeholder="e.g. AB3XY7"
-                      className="flex-1 rounded-lg border border-slate-200 px-3 py-2 text-sm font-mono"
+                      className="flex-1 rounded-lg border border-slate-200 px-3 py-2 text-base sm:text-sm font-mono"
                     />
-                    <button
+                    <Button
                       onClick={() => handleSign(slip)}
-                      disabled={loading[slip.id] || !codeInputs[slip.id]?.trim()}
-                      className="px-4 py-2 rounded-lg bg-slate-900 text-white text-sm font-medium hover:bg-slate-700 disabled:opacity-50"
+                      loading={!!loading[slip.id]}
+                      loadingText="Signing…"
+                      disabled={!codeInputs[slip.id]?.trim()}
                     >
-                      {loading[slip.id] ? 'Signing…' : 'Sign'}
-                    </button>
+                      Sign
+                    </Button>
                   </div>
                   {errors[slip.id] && (
                     <p className="text-xs text-red-600 mt-1">{errors[slip.id]}</p>

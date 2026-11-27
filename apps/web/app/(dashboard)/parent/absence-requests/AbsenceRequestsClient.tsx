@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import { apiFetch } from '@/lib/api';
+import { Button } from '@/components/ui/Button';
 
 type AbsenceRequest = {
   id: string; student_id: string; start_date: string; end_date: string; reason: string;
@@ -58,11 +59,11 @@ export default function AbsenceRequestsClient({ students }: { students: { id: st
   return (
     <div className="space-y-6">
       <form onSubmit={handleSubmit} className="bg-white border border-slate-200 rounded-xl p-5 space-y-3">
-        {error && <p className="text-sm text-rose-600 bg-rose-50 rounded px-3 py-2">{error}</p>}
+        {error && <p className="text-base sm:text-sm text-rose-600 bg-rose-50 rounded px-3 py-2">{error}</p>}
         <div>
           <label className="block text-xs font-medium text-slate-600 mb-1">Child</label>
           <select value={studentId} onChange={(e) => setStudentId(e.target.value)}
-            className="rounded-md border border-slate-300 px-3 py-2 text-sm w-full">
+            className="rounded-md border border-slate-300 px-3 py-2 text-base sm:text-sm w-full">
             {students.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
           </select>
         </div>
@@ -70,44 +71,44 @@ export default function AbsenceRequestsClient({ students }: { students: { id: st
           <div className="flex-1">
             <label className="block text-xs font-medium text-slate-600 mb-1">From</label>
             <input type="date" value={startDate} onChange={(e) => setStartDate(e.target.value)}
-              className="rounded-md border border-slate-300 px-3 py-2 text-sm w-full" />
+              className="rounded-md border border-slate-300 px-3 py-2 text-base sm:text-sm w-full" />
           </div>
           <div className="flex-1">
             <label className="block text-xs font-medium text-slate-600 mb-1">To</label>
             <input type="date" value={endDate} onChange={(e) => setEndDate(e.target.value)} min={startDate || undefined}
-              className="rounded-md border border-slate-300 px-3 py-2 text-sm w-full" />
+              className="rounded-md border border-slate-300 px-3 py-2 text-base sm:text-sm w-full" />
           </div>
         </div>
         <div>
           <label className="block text-xs font-medium text-slate-600 mb-1">Reason</label>
           <textarea value={reason} onChange={(e) => setReason(e.target.value)} rows={3} minLength={10}
             placeholder="At least 10 characters"
-            className="w-full rounded-md border border-slate-300 px-3 py-2 text-sm resize-none" />
+            className="w-full rounded-md border border-slate-300 px-3 py-2 text-base sm:text-sm resize-none" />
         </div>
-        <button type="submit" disabled={submitting || !studentId || !startDate || !endDate || reason.trim().length < 10}
-          className="bg-slate-900 text-white px-4 py-2 rounded-md text-sm font-medium hover:bg-slate-700 disabled:opacity-50">
-          {submitting ? 'Submitting…' : 'Submit request'}
-        </button>
+        <Button type="submit" loading={submitting} loadingText="Submitting…"
+          disabled={!studentId || !startDate || !endDate || reason.trim().length < 10}>
+          Submit request
+        </Button>
       </form>
 
       <div>
-        <h2 className="text-sm font-semibold text-slate-700 mb-2">My requests</h2>
+        <h2 className="text-base sm:text-sm font-semibold text-slate-700 mb-2">My requests</h2>
         {loading ? (
           <p className="text-sm text-slate-400">Loading…</p>
         ) : requests.length === 0 ? (
-          <div className="rounded-xl border border-dashed border-slate-200 bg-white p-6 text-center text-sm text-slate-400">No absence requests yet.</div>
+          <div className="rounded-xl border border-dashed border-slate-200 bg-white p-6 text-center text-base sm:text-sm text-slate-400">No absence requests yet.</div>
         ) : (
           <div className="space-y-3">
             {requests.map((r) => (
               <div key={r.id} className="bg-white border border-slate-200 rounded-xl p-4 space-y-1">
                 <div className="flex items-start justify-between gap-3">
                   <div>
-                    <p className="text-sm font-medium text-slate-800">{r.student?.user?.full_name ?? 'Child'}</p>
+                    <p className="text-base sm:text-sm font-medium text-slate-800">{r.student?.user?.full_name ?? 'Child'}</p>
                     <p className="text-xs text-slate-400">{r.start_date} to {r.end_date}</p>
                   </div>
                   <span className={`text-xs font-medium px-2 py-0.5 rounded-full shrink-0 ${STATUS_STYLE[r.status]}`}>{r.status}</span>
                 </div>
-                <p className="text-sm text-slate-600">{r.reason}</p>
+                <p className="text-base sm:text-sm text-slate-600">{r.reason}</p>
                 {r.status === 'DENIED' && r.denial_reason && <p className="text-xs text-rose-600">Reason: {r.denial_reason}</p>}
               </div>
             ))}

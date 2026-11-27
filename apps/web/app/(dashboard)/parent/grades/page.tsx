@@ -107,12 +107,12 @@ export default async function ParentGradesPage({
         <BackButton href="/parent" />
         <div>
           <h1 className="text-2xl font-semibold">Grades</h1>
-          <p className="text-sm text-slate-500 mt-0.5">{childName}'s results for {selectedTermName}.</p>
+          <p className="text-base sm:text-sm text-slate-500 mt-0.5">{childName}'s results for {selectedTermName}.</p>
         </div>
       </div>
 
       {students.length === 0 ? (
-        <div className="bg-white border border-slate-200 rounded-xl px-5 py-12 text-center text-sm text-slate-400">
+        <div className="bg-white border border-slate-200 rounded-xl px-5 py-12 text-center text-base sm:text-sm text-slate-400">
           No students linked to your account.
         </div>
       ) : (
@@ -151,7 +151,7 @@ export default async function ParentGradesPage({
           </div>
 
           {scores.length === 0 ? (
-            <div className="bg-white border border-slate-200 rounded-xl px-5 py-12 text-center text-sm text-slate-400">
+            <div className="bg-white border border-slate-200 rounded-xl px-5 py-12 text-center text-base sm:text-sm text-slate-400">
               No grades recorded for {selectedTermName} yet.
             </div>
           ) : (
@@ -174,62 +174,10 @@ export default async function ParentGradesPage({
                         <span className="ml-2 text-xs text-slate-400 font-mono">{group.subjectCode}</span>
                       </div>
                       {pct != null && (
-                        <span className={`text-sm font-bold ${pctColor}`}>{pct}% overall</span>
+                        <span className={`text-base sm:text-sm font-bold ${pctColor}`}>{pct}% overall</span>
                       )}
                     </div>
-                    <TableScroll label="Grades">
-                      <table className="w-full text-sm">
-                        <thead className="bg-slate-50">
-                          <tr>
-                            <th className="text-left px-5 py-2 font-medium text-slate-500 text-xs">Assessment</th>
-                            <th className="text-left px-5 py-2 font-medium text-slate-500 text-xs">Date</th>
-                            <th className="text-right px-5 py-2 font-medium text-slate-500 text-xs">Marks</th>
-                            <th className="text-right px-5 py-2 font-medium text-slate-500 text-xs">Out of</th>
-                            <th className="text-right px-5 py-2 font-medium text-slate-500 text-xs">%</th>
-                          </tr>
-                        </thead>
-                        <tbody className="divide-y divide-slate-100">
-                          {group.rows.map((row: any) => {
-                            const a = row.assessment;
-                            const m = row.marks_obtained;
-                            const p = m != null ? Math.round((Number(m) / a.max_marks) * 100) : null;
-                            const pc =
-                              p == null ? 'text-slate-400'
-                              : p >= 75 ? 'text-emerald-600'
-                              : p >= 50 ? 'text-amber-600'
-                              : 'text-rose-600';
-                            return (
-                              <tr key={row.id} className="hover:bg-slate-50">
-                                <td className="px-5 py-2.5 font-medium text-slate-700">
-                                  {a.name}
-                                  {a.source_type !== 'DIRECT' && (
-                                    a.source_type === 'HOMEWORK' ? (
-                                      <Link href="/parent/homework" className="ml-2 inline-block text-xs font-medium text-violet-700 bg-violet-50 border border-violet-200 rounded-full px-2 py-0.5 align-middle hover:bg-violet-100">
-                                        Homework{row.sourceLabel ? `: ${row.sourceLabel}` : ''}
-                                      </Link>
-                                    ) : (
-                                      <span className="ml-2 inline-block text-xs font-medium text-violet-700 bg-violet-50 border border-violet-200 rounded-full px-2 py-0.5 align-middle">
-                                        Quiz{row.sourceLabel ? `: ${row.sourceLabel}` : ''}
-                                      </span>
-                                    )
-                                  )}
-                                </td>
-                                <td className="px-5 py-2.5 text-slate-500">
-                                  {a.assessment_date ? new Date(a.assessment_date).toLocaleDateString() : '—'}
-                                </td>
-                                <td className="px-5 py-2.5 text-right font-semibold text-slate-800">
-                                  {m != null ? Number(m) : '—'}
-                                </td>
-                                <td className="px-5 py-2.5 text-right text-slate-500">{a.max_marks}</td>
-                                <td className={`px-5 py-2.5 text-right font-semibold ${pc}`}>
-                                  {p != null ? `${p}%` : '—'}
-                                </td>
-                              </tr>
-                            );
-                          })}
-                        </tbody>
-                      </table>
-                    </TableScroll>
+                    <GradeList rows={group.rows} />
                   </div>
                 );
               })}
@@ -238,5 +186,91 @@ export default async function ParentGradesPage({
         </>
       )}
     </div>
+  );
+}
+
+// One assessment's numbers, computed once for both layouts below.
+function gradeRow(row: any) {
+  const a = row.assessment;
+  const m = row.marks_obtained;
+  const p = m != null ? Math.round((Number(m) / a.max_marks) * 100) : null;
+  const tone =
+    p == null ? 'text-slate-500'
+    : p >= 75 ? 'text-emerald-700'
+    : p >= 50 ? 'text-amber-700'
+    : 'text-rose-700';
+  const date = a.assessment_date
+    ? new Date(a.assessment_date).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })
+    : null;
+  return { id: row.id as string, a, m, p, tone, date, sourceLabel: row.sourceLabel as string | undefined };
+}
+
+function SourceChip({ a, sourceLabel }: { a: any; sourceLabel?: string }) {
+  if (a.source_type === 'DIRECT') return null;
+  const cls = 'inline-block text-xs font-medium text-violet-700 bg-violet-50 border border-violet-200 rounded-full px-2 py-0.5 align-middle';
+  return a.source_type === 'HOMEWORK' ? (
+    <Link href="/parent/homework" className={`${cls} hover:bg-violet-100`}>
+      Homework{sourceLabel ? `: ${sourceLabel}` : ''}
+    </Link>
+  ) : (
+    <span className={cls}>Quiz{sourceLabel ? `: ${sourceLabel}` : ''}</span>
+  );
+}
+
+// Phones: one card per assessment (name, date, mark and percentage), since a
+// five-column table does not fit. From sm up: the table.
+function GradeList({ rows }: { rows: any[] }) {
+  const items = rows.map(gradeRow);
+  return (
+    <>
+      <ul className="sm:hidden divide-y divide-slate-100">
+        {items.map((r) => (
+          <li key={r.id} className="px-5 py-3 flex items-start justify-between gap-4">
+            <div className="min-w-0">
+              <p className="text-base font-medium text-slate-800">{r.a.name}</p>
+              <p className="text-sm text-slate-600 mt-0.5">{r.date ?? 'No date'}</p>
+              {r.a.source_type !== 'DIRECT' && (
+                <div className="mt-1.5"><SourceChip a={r.a} sourceLabel={r.sourceLabel} /></div>
+              )}
+            </div>
+            <div className="text-right shrink-0">
+              <p className={`text-lg font-semibold tabular ${r.tone}`}>{r.p != null ? `${r.p}%` : '—'}</p>
+              <p className="text-sm text-slate-600 tabular">
+                {r.m != null ? Number(r.m) : '—'} / {r.a.max_marks}
+              </p>
+            </div>
+          </li>
+        ))}
+      </ul>
+      <div className="hidden sm:block">
+        <TableScroll label="Grades">
+          <table className="w-full text-sm">
+            <thead className="bg-slate-50">
+              <tr>
+                <th className="text-left px-5 py-2 font-medium text-slate-600 text-xs">Assessment</th>
+                <th className="text-left px-5 py-2 font-medium text-slate-600 text-xs">Date</th>
+                <th className="text-right px-5 py-2 font-medium text-slate-600 text-xs">Marks</th>
+                <th className="text-right px-5 py-2 font-medium text-slate-600 text-xs">Out of</th>
+                <th className="text-right px-5 py-2 font-medium text-slate-600 text-xs">%</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-slate-100">
+              {items.map((r) => (
+                <tr key={r.id} className="hover:bg-slate-50">
+                  <td className="px-5 py-2.5 font-medium text-slate-700">
+                    {r.a.name}
+                    {r.a.source_type !== 'DIRECT' && <span className="ml-2"><SourceChip a={r.a} sourceLabel={r.sourceLabel} /></span>}
+                  </td>
+                  <td className="px-5 py-2.5 text-slate-600">{r.date ?? '—'}</td>
+                  <td className="px-5 py-2.5 text-right font-semibold text-slate-800 tabular">{r.m != null ? Number(r.m) : '—'}</td>
+                  <td className="px-5 py-2.5 text-right text-slate-600 tabular">{r.a.max_marks}</td>
+                  <td className={`px-5 py-2.5 text-right font-semibold tabular ${r.tone}`}>{r.p != null ? `${r.p}%` : '—'}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </TableScroll>
+      </div>
+    </>
   );
 }

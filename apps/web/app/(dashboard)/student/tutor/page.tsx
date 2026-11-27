@@ -124,7 +124,7 @@ export default function AiTutorPage() {
               <div aria-hidden="true" className="w-7 h-7 rounded-full bg-pear flex items-center justify-center text-ink text-[11px] font-semibold shrink-0 mt-0.5">AI</div>
             )}
             <div
-              className={`max-w-[80%] rounded-2xl px-4 py-2.5 text-sm leading-relaxed ${
+              className={`max-w-[80%] rounded-2xl px-4 py-2.5 text-base sm:text-sm leading-relaxed ${
                 m.role === 'user'
                   ? 'bg-slate-900 text-white rounded-br-sm'
                   : 'bg-white border border-slate-200 text-slate-800 rounded-bl-sm shadow-sm'
@@ -152,7 +152,7 @@ export default function AiTutorPage() {
           onChange={(e) => setInput(e.target.value)}
           placeholder="Ask about any topic from your curriculum…"
           disabled={sending}
-          className="flex-1 rounded-xl border border-slate-200 px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-violet-400"
+          className="flex-1 rounded-xl border border-slate-200 px-3 py-2.5 text-base sm:text-sm focus:outline-none focus:ring-2 focus:ring-violet-400"
         />
         <button
           type="submit"

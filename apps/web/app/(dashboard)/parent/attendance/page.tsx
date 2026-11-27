@@ -87,7 +87,7 @@ export default async function ParentAttendancePage({
         <BackButton href="/parent" />
         <div>
           <h1 className="text-2xl font-semibold">{childName}'s attendance</h1>
-          <p className="text-sm text-slate-500 mt-0.5">{currentTerm?.name ?? 'Current term'}</p>
+          <p className="text-base sm:text-sm text-slate-500 mt-0.5">{currentTerm?.name ?? 'Current term'}</p>
         </div>
       </div>
 
@@ -115,7 +115,7 @@ export default async function ParentAttendancePage({
       {rate !== null && (
         <div className="bg-white border border-slate-200 rounded-xl p-5">
           <div className="flex items-center justify-between mb-2">
-            <span className="text-sm font-medium text-slate-700">Attendance rate</span>
+            <span className="text-base sm:text-sm font-medium text-slate-700">Attendance rate</span>
             <span className={`text-lg font-bold ${rate >= 80 ? 'text-emerald-600' : rate >= 60 ? 'text-amber-600' : 'text-rose-600'}`}>
               {rate}%
             </span>
@@ -132,7 +132,7 @@ export default async function ParentAttendancePage({
 
       {/* Records table */}
       {(records ?? []).length === 0 ? (
-        <div className="bg-white border border-slate-200 rounded-xl px-5 py-10 text-center text-sm text-slate-500">
+        <div className="bg-white border border-slate-200 rounded-xl px-5 py-10 text-center text-base sm:text-sm text-slate-500">
           No attendance records yet this term.
         </div>
       ) : (

@@ -33,12 +33,12 @@ export default async function StudentTimetablePage() {
         <BackButton href="/student" />
         <div>
           <h1 className="text-2xl font-semibold">My timetable</h1>
-          <p className="text-sm text-slate-500 mt-0.5">Weekly class schedule</p>
+          <p className="text-base sm:text-sm text-slate-500 mt-0.5">Weekly class schedule</p>
         </div>
       </div>
 
       {!classId ? (
-        <div className="bg-white border border-slate-200 rounded-xl px-5 py-10 text-center text-sm text-slate-400">
+        <div className="bg-white border border-slate-200 rounded-xl px-5 py-10 text-center text-base sm:text-sm text-slate-400">
           You haven't been assigned to a class yet.
         </div>
       ) : (

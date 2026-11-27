@@ -9,13 +9,15 @@ import type { ComponentProps } from 'react';
 //   <Button variant="danger" size="sm">Delete</Button>
 //   <Button href="/admin/setup" variant="secondary">See checklist</Button>
 
-type Variant = 'primary' | 'secondary' | 'danger' | 'ghost';
+type Variant = 'primary' | 'secondary' | 'danger' | 'success' | 'ghost';
 type Size = 'sm' | 'md';
 
 const VARIANT: Record<Variant, string> = {
   primary: 'bg-slate-900 text-white hover:bg-slate-700',
   secondary: 'bg-white text-slate-800 border border-slate-300 hover:bg-slate-50',
   danger: 'bg-rose-600 text-white hover:bg-rose-700',
+  // Money in (fee payments): green, but dark enough for white text.
+  success: 'bg-emerald-700 text-white hover:bg-emerald-800',
   ghost: 'text-slate-700 hover:bg-slate-100',
 };
 

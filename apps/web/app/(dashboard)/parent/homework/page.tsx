@@ -77,18 +77,18 @@ export default async function ParentHomeworkPage({
         <BackButton href="/parent" />
         <div>
           <h1 className="text-2xl font-semibold">Homework</h1>
-          <p className="text-sm text-slate-500 mt-0.5">Your child&apos;s assigned homework and completion status.</p>
+          <p className="text-base sm:text-sm text-slate-500 mt-0.5">Your child&apos;s assigned homework and completion status.</p>
         </div>
       </div>
 
       {!studentRow && (
-        <div className="rounded-lg border border-dashed border-slate-300 bg-white p-10 text-center text-slate-400 text-sm">
+        <div className="rounded-lg border border-dashed border-slate-300 bg-white p-10 text-center text-slate-400 text-base sm:text-sm">
           No student linked to your account.
         </div>
       )}
 
       {studentRow && assignments.length === 0 && (
-        <div className="rounded-lg border border-dashed border-slate-300 bg-white p-10 text-center text-slate-400 text-sm">
+        <div className="rounded-lg border border-dashed border-slate-300 bg-white p-10 text-center text-slate-400 text-base sm:text-sm">
           No homework assigned right now.
         </div>
       )}
@@ -105,7 +105,7 @@ export default async function ParentHomeworkPage({
                 <div className="flex items-start justify-between gap-2">
                   <div className="min-w-0">
                     <div className="flex items-center gap-2 flex-wrap">
-                      <span className="font-medium text-slate-800 text-sm">{hw.title}</span>
+                      <span className="font-medium text-slate-800 text-base sm:text-sm">{hw.title}</span>
                       {hw.subject && (
                         <span className="text-xs bg-slate-100 text-slate-600 px-1.5 py-0.5 rounded">{hw.subject.name}</span>
                       )}
@@ -132,7 +132,7 @@ export default async function ParentHomeworkPage({
               <div key={hw.id} className="rounded-lg border border-slate-200 bg-white px-4 py-3 opacity-70">
                 <div className="flex items-start justify-between gap-2">
                   <div className="min-w-0">
-                    <span className="font-medium text-slate-600 text-sm line-through">{hw.title}</span>
+                    <span className="font-medium text-slate-600 text-base sm:text-sm line-through">{hw.title}</span>
                     <p className="text-xs text-slate-400 mt-0.5">
                       Due {new Date(hw.due_date).toLocaleDateString('en-KE', { day: 'numeric', month: 'short' })}
                     </p>

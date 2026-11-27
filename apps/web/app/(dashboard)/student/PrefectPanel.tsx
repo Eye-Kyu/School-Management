@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { Badge } from '@school-manager/ui';
 import { apiFetch } from '@/lib/api';
+import { Button } from '@/components/ui/Button';
 
 type PrefectStatus = {
   classPrefect: { id: string; classId: string; termId: string | null } | null;
@@ -125,7 +126,7 @@ function IncidentForm({ scope, onClose }: { scope: 'CLASS' | 'SCHOOL'; onClose: 
 
   if (done) {
     return (
-      <div className="bg-emerald-50 border border-emerald-200 rounded-lg p-4 text-sm text-emerald-700">
+      <div className="bg-emerald-50 border border-emerald-200 rounded-lg p-4 text-base sm:text-sm text-emerald-700">
         Report submitted. Your Class Teacher has been notified.
         <button onClick={onClose} className="ml-2 underline">Close</button>
       </div>
@@ -134,17 +135,17 @@ function IncidentForm({ scope, onClose }: { scope: 'CLASS' | 'SCHOOL'; onClose: 
 
   return (
     <form onSubmit={handleSubmit} className="bg-slate-50 border border-slate-200 rounded-lg p-4 space-y-3">
-      {error && <p role="alert" className="text-sm text-rose-600">{error}</p>}
+      {error && <p role="alert" className="text-base sm:text-sm text-rose-600">{error}</p>}
       <div>
         <label htmlFor="prefect-incident-student" className="block text-xs font-medium text-slate-600 mb-1">Student</label>
-        <select id="prefect-incident-student" value={studentId} onChange={(e) => setStudentId(e.target.value)} required className="w-full rounded-md border border-slate-300 px-3 py-2 text-sm">
+        <select id="prefect-incident-student" value={studentId} onChange={(e) => setStudentId(e.target.value)} required className="w-full rounded-md border border-slate-300 px-3 py-2 text-base sm:text-sm">
           <option value="">— select student —</option>
           {students.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
         </select>
       </div>
       <div>
         <label htmlFor="prefect-incident-category" className="block text-xs font-medium text-slate-600 mb-1">Category</label>
-        <select id="prefect-incident-category" value={category} onChange={(e) => setCategory(e.target.value as typeof category)} className="w-full rounded-md border border-slate-300 px-3 py-2 text-sm">
+        <select id="prefect-incident-category" value={category} onChange={(e) => setCategory(e.target.value as typeof category)} className="w-full rounded-md border border-slate-300 px-3 py-2 text-base sm:text-sm">
           {CATEGORIES.map((c) => <option key={c} value={c}>{c}</option>)}
         </select>
       </div>
@@ -152,13 +153,12 @@ function IncidentForm({ scope, onClose }: { scope: 'CLASS' | 'SCHOOL'; onClose: 
         <label htmlFor="prefect-incident-description" className="block text-xs font-medium text-slate-600 mb-1">Description (at least 20 characters)</label>
         <textarea id="prefect-incident-description" value={description} onChange={(e) => setDescription(e.target.value)} rows={3} required minLength={20}
           aria-label="Description"
-          className="w-full rounded-md border border-slate-300 px-3 py-2 text-sm resize-none" />
+          className="w-full rounded-md border border-slate-300 px-3 py-2 text-base sm:text-sm resize-none" />
       </div>
       <div className="flex gap-2">
-        <button type="submit" disabled={submitting || description.trim().length < 20 || !studentId}
-          className="bg-slate-900 text-white px-4 py-2 rounded-md text-sm disabled:opacity-50">
-          {submitting ? 'Submitting…' : 'Submit report'}
-        </button>
+        <Button type="submit" loading={submitting} loadingText="Submitting…" disabled={description.trim().length < 20 || !studentId}>
+          Submit report
+        </Button>
         <button type="button" onClick={onClose} className="text-sm text-slate-500 hover:text-slate-700">Cancel</button>
       </div>
     </form>
@@ -191,7 +191,7 @@ function MessageForm({ target, onClose }: { target: 'CLASS_TEACHER' | 'ADMIN'; o
 
   if (done) {
     return (
-      <div className="bg-emerald-50 border border-emerald-200 rounded-lg p-4 text-sm text-emerald-700">
+      <div className="bg-emerald-50 border border-emerald-200 rounded-lg p-4 text-base sm:text-sm text-emerald-700">
         Message sent. This is a one-way notification — the recipient will see it in their notifications, not a reply thread.
         <button onClick={onClose} className="ml-2 underline">Close</button>
       </div>
@@ -200,20 +200,20 @@ function MessageForm({ target, onClose }: { target: 'CLASS_TEACHER' | 'ADMIN'; o
 
   return (
     <form onSubmit={handleSend} className="bg-slate-50 border border-slate-200 rounded-lg p-4 space-y-3">
-      {error && <p role="alert" className="text-sm text-rose-600">{error}</p>}
+      {error && <p role="alert" className="text-base sm:text-sm text-rose-600">{error}</p>}
       <div>
         <label htmlFor="prefect-message-body" className="block text-xs font-medium text-slate-600 mb-1">
           Message to {target === 'CLASS_TEACHER' ? 'your Class Teacher' : 'School Admin'}
         </label>
         <textarea id="prefect-message-body" value={body} onChange={(e) => setBody(e.target.value)} rows={3} required
           aria-label="Message"
-          className="w-full rounded-md border border-slate-300 px-3 py-2 text-sm resize-none"
+          className="w-full rounded-md border border-slate-300 px-3 py-2 text-base sm:text-sm resize-none"
           placeholder="This is delivered as a one-way notification, not a chat — the recipient can't reply through this." />
       </div>
       <div className="flex gap-2">
-        <button type="submit" disabled={sending || !body.trim()} className="bg-slate-900 text-white px-4 py-2 rounded-md text-sm disabled:opacity-50">
-          {sending ? 'Sending…' : 'Send'}
-        </button>
+        <Button type="submit" loading={sending} loadingText="Sending…" disabled={!body.trim()}>
+          Send
+        </Button>
         <button type="button" onClick={onClose} className="text-sm text-slate-500 hover:text-slate-700">Cancel</button>
       </div>
     </form>

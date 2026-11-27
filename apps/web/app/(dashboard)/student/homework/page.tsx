@@ -64,11 +64,11 @@ export default function StudentHomeworkPage() {
     <div className="space-y-6">
       <div>
         <h1 className="text-2xl font-semibold">Homework</h1>
-        <p className="text-sm text-slate-500 mt-0.5">Tick off assignments when you&apos;ve completed them on paper.</p>
+        <p className="text-base sm:text-sm text-slate-500 mt-0.5">Tick off assignments when you&apos;ve completed them on paper.</p>
       </div>
 
       {assignments.length === 0 && (
-        <div className="rounded-lg border border-dashed border-slate-300 bg-white p-10 text-center text-slate-400 text-sm">
+        <div className="rounded-lg border border-dashed border-slate-300 bg-white p-10 text-center text-slate-400 text-base sm:text-sm">
           No homework assigned right now.
         </div>
       )}
@@ -94,7 +94,7 @@ export default function StudentHomeworkPage() {
                     />
                     <div className="min-w-0 flex-1">
                       <div className="flex items-center gap-2 flex-wrap">
-                        <span className="font-medium text-slate-800 text-sm">{hw.title}</span>
+                        <span className="font-medium text-slate-800 text-base sm:text-sm">{hw.title}</span>
                         {hw.subject && (
                           <span className="text-xs bg-slate-100 text-slate-600 px-1.5 py-0.5 rounded">{hw.subject.name}</span>
                         )}
@@ -108,10 +108,11 @@ export default function StudentHomeworkPage() {
                   </label>
                   <button
                     type="button"
+                    aria-expanded={expandedId === hw.id}
                     onClick={() => setExpandedId((id) => (id === hw.id ? null : hw.id))}
-                    className="text-xs text-slate-400 hover:text-slate-700 shrink-0"
+                    className="inline-flex items-center min-h-10 -my-2 px-2 -mx-2 rounded-lg text-sm font-medium text-slate-700 hover:bg-slate-50 hover:text-slate-900 shrink-0"
                   >
-                    {expandedId === hw.id ? 'Hide' : 'Docs'}
+                    {expandedId === hw.id ? 'Hide documents' : 'Documents'}
                   </button>
                 </div>
                 {expandedId === hw.id && (
@@ -140,7 +141,7 @@ export default function StudentHomeworkPage() {
                     />
                     <div className="min-w-0 flex-1">
                       <div className="flex items-center gap-2 flex-wrap">
-                        <span className="font-medium text-slate-600 text-sm line-through">{hw.title}</span>
+                        <span className="font-medium text-slate-600 text-base sm:text-sm line-through">{hw.title}</span>
                         <span className="text-xs bg-green-100 text-green-700 px-1.5 py-0.5 rounded font-medium">Done</span>
                         {hw.score != null && (
                           <span className="text-xs bg-violet-100 text-violet-700 px-1.5 py-0.5 rounded font-medium">
@@ -156,10 +157,11 @@ export default function StudentHomeworkPage() {
                   </label>
                   <button
                     type="button"
+                    aria-expanded={expandedId === hw.id}
                     onClick={() => setExpandedId((id) => (id === hw.id ? null : hw.id))}
-                    className="text-xs text-slate-400 hover:text-slate-700 shrink-0"
+                    className="inline-flex items-center min-h-10 -my-2 px-2 -mx-2 rounded-lg text-sm font-medium text-slate-700 hover:bg-slate-50 hover:text-slate-900 shrink-0"
                   >
-                    {expandedId === hw.id ? 'Hide' : 'Docs'}
+                    {expandedId === hw.id ? 'Hide documents' : 'Documents'}
                   </button>
                 </div>
                 {expandedId === hw.id && (
