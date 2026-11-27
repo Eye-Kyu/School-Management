@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { apiFetch } from '@/lib/api';
+import { useConfirm, useToast } from '@/components/ui/Feedback';
 
 type Announcement = {
   id: string;
@@ -73,14 +74,17 @@ export default function AnnouncementsClient({
     }
   }
 
+  const toast = useToast();
+  const confirm = useConfirm();
+
   async function handleDelete(id: string) {
-    if (!confirm('Delete this announcement?')) return;
+    if (!(await confirm({ title: 'Delete this announcement?', confirmLabel: 'Delete', tone: 'danger' }))) return;
     try {
       await apiFetch(`/announcements/${id}`, { method: 'DELETE' });
       setAnnouncements((prev) => prev.filter((a) => a.id !== id));
       router.refresh();
     } catch (err) {
-      alert(err instanceof Error ? err.message : 'Delete failed');
+      toast.error(err instanceof Error ? err.message : 'Delete failed');
     }
   }
 

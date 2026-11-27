@@ -167,6 +167,42 @@ describe('NotificationsAggregationService', () => {
     expect(paybill.listOverpayments).not.toHaveBeenCalled();
   });
 
+  it('ADMIN reminders: each PENDING absence request is one "Awaiting your action" item linking to the admin review page', async () => {
+    const { supabase } = makeFakeSupabase({
+      userRow: { id: 'admin-user-absence', role: 'ADMIN', school_id: 'school-1' },
+      tableQueues: {
+        absence_requests: [{
+          data: [
+            { id: 'ar-1', start_date: '2026-12-01', end_date: '2026-12-01', student: { user: { full_name: 'Amani W.' } } },
+            { id: 'ar-2', start_date: '2026-12-03', end_date: '2026-12-05', student: { user: { full_name: 'Baraka O.' } } },
+          ],
+          error: null,
+        }],
+      },
+      moduleEnabled: false,
+    });
+    const svc = new NotificationsAggregationService(supabase, makeFakePaybill());
+    const feed = await svc.getFeed('token');
+
+    expect(feed.reminders).toEqual([
+      { id: 'absence:ar-1', title: 'Absence request: Amani W.', subtitle: '2026-12-01', dueDate: '2026-12-01', href: '/admin/absence-requests', badge: 'Awaiting your action' },
+      { id: 'absence:ar-2', title: 'Absence request: Baraka O.', subtitle: '2026-12-03 to 2026-12-05', dueDate: '2026-12-03', href: '/admin/absence-requests', badge: 'Awaiting your action' },
+    ]);
+  });
+
+  it('TEACHER reminders: a subject teacher (not a Class Teacher) never queries absence requests, since they cannot review them', async () => {
+    const { supabase, fromCalls } = makeFakeSupabase({
+      userRow: { id: 'teacher-user-subject', role: 'TEACHER', school_id: 'school-1' },
+      tableQueues: {
+        teachers: [{ data: { id: 't-1', is_class_teacher_of: null }, error: null }],
+      },
+    });
+    const svc = new NotificationsAggregationService(supabase, makeFakePaybill());
+    await svc.getFeed('token');
+
+    expect(fromCalls).not.toContain('absence_requests');
+  });
+
   it('getUnreadCount sums unread alerts, conversations, and reminders from the same buckets getFeed() builds', async () => {
     // Distinct user id from the test above — the feed cache is a
     // module-level singleton shared across this whole test file, and reusing

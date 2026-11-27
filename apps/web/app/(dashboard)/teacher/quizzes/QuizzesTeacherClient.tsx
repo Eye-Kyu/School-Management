@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { createClient } from '@/lib/supabase/client';
 import { getCurrentUserRow } from '@/lib/supabase/currentUser';
 import { apiFetch } from '@/lib/api';
+import { useConfirm, useToast } from '@/components/ui/Feedback';
 
 type Quiz = {
   id: string; title: string; is_published: boolean; time_limit_mins: number | null;
@@ -110,13 +111,16 @@ export default function QuizzesTeacherClient({
     setQuizzes((p) => p.map((q) => q.id === id ? { ...q, is_published: !current } : q));
   }
 
+  const toast = useToast();
+  const confirm = useConfirm();
+
   async function handleUnlink(id: string) {
-    if (!confirm('Unlinking keeps the assessment and its existing grades in the gradebook, but future quiz submissions won\'t update it. Continue?')) return;
+    if (!(await confirm({ title: 'Unlink from the gradebook?', body: 'The assessment and its existing grades stay in the gradebook, but future quiz submissions won’t update it.', confirmLabel: 'Unlink' }))) return;
     try {
       await apiFetch(`/quizzes/${id}/link-to-gradebook`, { method: 'DELETE' });
       setQuizzes((p) => p.map((q) => q.id === id ? { ...q, linkedAssessmentId: null } : q));
     } catch (err) {
-      alert(err instanceof Error ? err.message : 'Unlink failed');
+      toast.error(err instanceof Error ? err.message : 'Unlink failed');
     }
   }
 

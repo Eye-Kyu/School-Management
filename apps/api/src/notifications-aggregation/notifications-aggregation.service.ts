@@ -333,6 +333,11 @@ export class NotificationsAggregationService {
     if (!teacher) return reminders;
 
     if (teacher.is_class_teacher_of) {
+      // Absence requests awaiting review. Only the Class Teacher (and Admin)
+      // can decide one, per absence_requests_update RLS; subject teachers can
+      // see them but not act, so they get no reminder.
+      reminders.push(...(await this.pendingAbsenceReminders(client, '/teacher/absence-requests', teacher.is_class_teacher_of)));
+
       const { data: currentTerm } = await client.from('terms').select('id').eq('is_current', true).maybeSingle();
       if (currentTerm) {
         const { data: unsigned } = await client
@@ -379,8 +384,35 @@ export class NotificationsAggregationService {
     return reminders;
   }
 
+  // One reminder per PENDING absence request. `classId` narrows to one class
+  // (the Class Teacher case); omitted, RLS scopes it to the whole school (Admin).
+  private async pendingAbsenceReminders(client: Client, href: string, classId?: string): Promise<FeedReminderItem[]> {
+    let query = client
+      .from('absence_requests')
+      .select('id, start_date, end_date, student:students!inner(current_class_id, user:users!inner(full_name))')
+      .eq('status', 'PENDING')
+      .order('start_date', { ascending: true });
+    if (classId) query = query.eq('students.current_class_id', classId);
+    const { data, error } = await query;
+    if (error) {
+      console.error('[NotificationsAggregationService] pending absence requests fetch failed:', error.message);
+      return [];
+    }
+    type Row = { id: string; start_date: string; end_date: string; student: { user: { full_name: string } | null } | null };
+    return ((data ?? []) as unknown as Row[]).map((r) => ({
+      id: `absence:${r.id}`,
+      title: `Absence request: ${r.student?.user?.full_name ?? 'Student'}`,
+      subtitle: r.start_date === r.end_date ? r.start_date : `${r.start_date} to ${r.end_date}`,
+      dueDate: r.start_date,
+      href,
+      badge: 'Awaiting your action',
+    }));
+  }
+
   private async adminReminders(accessToken: string, client: Client): Promise<FeedReminderItem[]> {
     const reminders: FeedReminderItem[] = [];
+
+    reminders.push(...(await this.pendingAbsenceReminders(client, '/admin/absence-requests')));
 
     // Permission slips still missing signatures — the same gap PARENT sees
     // per-child, re-surfaced per-slip (not fanned out per student, which

@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation';
 import { apiFetch } from '@/lib/api';
 import { CreateTeacherInput } from '@school-manager/types';
 import { Badge } from '@school-manager/ui';
+import { useConfirm, useToast } from '@/components/ui/Feedback';
 
 type Department = { id: string; name: string };
 type TeacherRow = {
@@ -71,13 +72,16 @@ export default function TeachersClient({
     } finally { setLoading(false); }
   }
 
+  const toast = useToast();
+  const confirm = useConfirm();
+
   async function handleDeactivate(id: string) {
-    if (!confirm('Deactivate this teacher?')) return;
+    if (!(await confirm({ title: 'Deactivate this teacher?', confirmLabel: 'Deactivate', tone: 'danger' }))) return;
     try {
       await apiFetch(`/teachers/${id}`, { method: 'DELETE' });
       setTeachers((prev) => prev.filter((t) => t.id !== id));
       router.refresh();
-    } catch (err) { alert(err instanceof Error ? err.message : 'Failed'); }
+    } catch (err) { toast.error(err instanceof Error ? err.message : 'Failed'); }
   }
 
   async function handleReassign(teacherId: string, newDepartmentId: string) {
@@ -93,7 +97,7 @@ export default function TeachersClient({
       router.refresh();
     } catch (err) {
       setTeachers(prev); // revert on failure
-      alert(err instanceof Error ? err.message : 'Failed to reassign department');
+      toast.error(err instanceof Error ? err.message : 'Failed to reassign department');
     }
   }
 

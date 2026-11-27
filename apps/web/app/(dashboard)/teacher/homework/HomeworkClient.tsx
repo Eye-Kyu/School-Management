@@ -4,6 +4,7 @@ import { Fragment, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { apiFetch } from '@/lib/api';
+import { useConfirm, useToast } from '@/components/ui/Feedback';
 
 type Assignment = {
   id: string;
@@ -116,24 +117,27 @@ export default function HomeworkClient({
     }
   }
 
+  const toast = useToast();
+  const confirm = useConfirm();
+
   async function handleDelete(id: string) {
-    if (!confirm('Delete this homework assignment?')) return;
+    if (!(await confirm({ title: 'Delete this homework assignment?', confirmLabel: 'Delete', tone: 'danger' }))) return;
     try {
       await apiFetch(`/homework/${id}`, { method: 'DELETE' });
       setAssignments((prev) => prev.filter((a) => a.id !== id));
       router.refresh();
     } catch (err) {
-      alert(err instanceof Error ? err.message : 'Delete failed');
+      toast.error(err instanceof Error ? err.message : 'Delete failed');
     }
   }
 
   async function handleUnlink(id: string) {
-    if (!confirm('Unlinking keeps the assessment and its existing grades in the gradebook, but future homework grades won\'t update it. Continue?')) return;
+    if (!(await confirm({ title: 'Unlink from the gradebook?', body: 'The assessment and its existing grades stay in the gradebook, but future homework grades won’t update it.', confirmLabel: 'Unlink' }))) return;
     try {
       await apiFetch(`/homework/${id}/link-to-gradebook`, { method: 'DELETE' });
       setAssignments((prev) => prev.map((a) => a.id === id ? { ...a, linkedAssessmentId: null } : a));
     } catch (err) {
-      alert(err instanceof Error ? err.message : 'Unlink failed');
+      toast.error(err instanceof Error ? err.message : 'Unlink failed');
     }
   }
 

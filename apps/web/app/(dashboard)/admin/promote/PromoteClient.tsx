@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { apiFetch } from '@/lib/api';
+import { useConfirm } from '@/components/ui/Feedback';
 
 type ClassOption = { id: string; name: string; grade_level: number; stream: string | null };
 
@@ -36,13 +37,18 @@ export default function PromoteClient({
     setResult(null);
   }
 
+  const confirm = useConfirm();
+
   async function handlePromote() {
     if (!fromClassId) return;
-    if (!confirm(
-      toClassId
+    if (!(await confirm({
+      title: toClassId ? 'Promote these students?' : 'Deactivate these students?',
+      confirmLabel: toClassId ? 'Move students' : 'Deactivate',
+      tone: 'danger',
+      body: toClassId
         ? `Move ${studentCount} student${studentCount !== 1 ? 's' : ''} from "${fromClass?.name}" to "${toClass?.name}"? This cannot be undone.`
-        : `Deactivate ${studentCount} student${studentCount !== 1 ? 's' : ''} from "${fromClass?.name}"? They will no longer appear in the active students list.`
-    )) return;
+        : `Deactivate ${studentCount} student${studentCount !== 1 ? 's' : ''} from "${fromClass?.name}"? They will no longer appear in the active students list.`,
+    }))) return;
 
     setPromoting(true);
     setResult(null);

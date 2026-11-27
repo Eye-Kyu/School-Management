@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import { createClient } from '@/lib/supabase/client';
 import { apiFetch } from '@/lib/api';
+import { useConfirm, useToast } from '@/components/ui/Feedback';
 
 type DeletionReq = { id: string; status: string; reason: string | null; created_at: string; requester: { full_name: string } | null; target: { full_name: string; email: string } | null };
 type ApiToken = { id: string; name: string; scopes: string[]; last_used_at: string | null; expires_at: string | null; created_at: string };
@@ -36,6 +37,9 @@ export default function ComplianceClient({
     setWebhooksLoaded(true);
   }
 
+  const toast = useToast();
+  const confirm = useConfirm();
+
   async function createWebhook(e: React.FormEvent) {
     e.preventDefault();
     setCreatingWh(true);
@@ -48,15 +52,20 @@ export default function ComplianceClient({
       setNewWhSecret(result.secret);
       setWhUrl('');
     } catch (err) {
-      alert(err instanceof Error ? err.message : 'Failed');
+      toast.error(err instanceof Error ? err.message : 'Failed');
     } finally {
       setCreatingWh(false);
     }
   }
 
   async function deleteWebhook(id: string) {
-    if (!confirm('Delete this webhook endpoint?')) return;
-    await apiFetch(`/payments/webhooks/${id}`, { method: 'DELETE' });
+    if (!(await confirm({ title: 'Delete this webhook endpoint?', confirmLabel: 'Delete', tone: 'danger' }))) return;
+    try {
+      await apiFetch(`/payments/webhooks/${id}`, { method: 'DELETE' });
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : 'Delete failed');
+      return;
+    }
     setWebhooks((p) => p.filter((w) => w.id !== id));
   }
   const [tokenName, setTokenName] = useState('');
@@ -102,8 +111,12 @@ export default function ComplianceClient({
   }
 
   async function revokeToken(id: string) {
-    if (!confirm('Revoke this token? Any integrations using it will stop working.')) return;
-    await supabase.from('api_tokens').delete().eq('id', id);
+    if (!(await confirm({ title: 'Revoke this token?', body: 'Any integrations using it will stop working.', confirmLabel: 'Revoke', tone: 'danger' }))) return;
+    const { error: revokeError } = await supabase.from('api_tokens').delete().eq('id', id);
+    if (revokeError) {
+      toast.error(revokeError.message);
+      return;
+    }
     setTokens((p) => p.filter((t) => t.id !== id));
   }
 

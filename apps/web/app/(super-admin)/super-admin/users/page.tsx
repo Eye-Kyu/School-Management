@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react';
 import { apiFetch, ApiError } from '@/lib/api';
 import type { PlatformPermission } from '@school-manager/types';
+import { useConfirm } from '@/components/ui/Feedback';
 
 const ALL_PERMISSIONS: PlatformPermission[] = [
   'VIEW_SCHOOLS', 'MANAGE_SCHOOLS',
@@ -82,8 +83,10 @@ function UserSearchSection() {
       .finally(() => setLoading(false));
   }, [debouncedQ, role, page]);
 
+  const confirm = useConfirm();
+
   async function toggleStatus(u: TenantUser) {
-    if (!confirm(`${u.is_active ? 'Deactivate' : 'Reactivate'} ${u.full_name}?`)) return;
+    if (!(await confirm({ title: `${u.is_active ? 'Deactivate' : 'Reactivate'} ${u.full_name}?`, confirmLabel: u.is_active ? 'Deactivate' : 'Reactivate', tone: u.is_active ? 'danger' : 'default' }))) return;
     setBusyId(u.id);
     setErr('');
     try {

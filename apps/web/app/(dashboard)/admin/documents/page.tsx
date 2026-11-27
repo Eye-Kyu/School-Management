@@ -9,6 +9,7 @@ import ScopePicker, { ScopeValue } from '@/components/documents/ScopePicker';
 import DownloadButton from '@/components/documents/DownloadButton';
 import RetagModal from '@/components/documents/RetagModal';
 import { fileSize, fileIcon, scopeLabel, type DocumentRow } from '@/components/documents/documentUtils';
+import { useConfirm, useToast } from '@/components/ui/Feedback';
 
 type ListResponse = { rows: DocumentRow[]; total: number; page: number; pageSize: number };
 type DownloadCount = { document_id: string; download_count: number; unique_user_count: number };
@@ -126,14 +127,17 @@ function DocumentsPageInner() {
     }
   }
 
+  const toast = useToast();
+  const confirm = useConfirm();
+
   async function deleteDoc(id: string) {
-    if (!confirm('Delete this document?')) return;
+    if (!(await confirm({ title: 'Delete this document?', confirmLabel: 'Delete', tone: 'danger' }))) return;
     try {
       await apiFetch(`/documents/${id}`, { method: 'DELETE' });
       setDocs((p) => p.filter((d) => d.id !== id));
       setTotal((t) => t - 1);
     } catch (e) {
-      alert(e instanceof ApiError ? e.message : 'Delete failed');
+      toast.error(e instanceof ApiError ? e.message : 'Delete failed');
     }
   }
 

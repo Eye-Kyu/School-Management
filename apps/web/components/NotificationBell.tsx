@@ -1,28 +1,23 @@
 'use client';
 
-import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { apiFetch } from '@/lib/api';
 
-export default function NotificationBell() {
-  const [count, setCount] = useState(0);
+/**
+ * Top-bar bell. The count comes from the caller (DashboardShell derives it
+ * from the shared dashboard-feed query), so the bell, the sidebar badges and
+ * the dashboard feed share one request and update together when items are
+ * marked read.
+ */
+export default function NotificationBell({ count }: { count: number }) {
   const pathname = usePathname();
-
-  useEffect(() => {
-    // Same number the /notifications page heads with ("N need your
-    // attention"): unread alerts + open conversations + reminders.
-    apiFetch<{ count: number }>('/dashboard-feed/unread-count')
-      .then((res) => setCount(res.count))
-      .catch(() => {});
-  }, [pathname]);
 
   return (
     <Link
       href="/notifications"
       aria-current={pathname === '/notifications' ? 'page' : undefined}
       className="relative h-10 w-10 shrink-0 inline-flex items-center justify-center rounded-shell text-slate-600 hover:bg-slate-100 transition-colors"
-      aria-label={`Notifications${count > 0 ? ` (${count} unread)` : ''}`}
+      aria-label={`Notifications${count > 0 ? ` (${count} need your attention)` : ''}`}
     >
       <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
         <path

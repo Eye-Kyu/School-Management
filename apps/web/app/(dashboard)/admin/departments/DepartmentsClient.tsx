@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { apiFetch } from '@/lib/api';
 import { CreateDepartmentInput } from '@school-manager/types';
+import { useConfirm, useToast } from '@/components/ui/Feedback';
 
 type DepartmentRow = {
   id: string; name: string; description: string | null; teacher_count: number;
@@ -57,13 +58,16 @@ export default function DepartmentsClient({ initialDepartments, teachers }: { in
     } finally { setLoading(false); }
   }
 
+  const toast = useToast();
+  const confirm = useConfirm();
+
   async function handleDelete(id: string) {
-    if (!confirm('Delete this department? Teachers assigned to it will become unassigned.')) return;
+    if (!(await confirm({ title: 'Delete this department?', body: 'Teachers assigned to it will become unassigned.', confirmLabel: 'Delete', tone: 'danger' }))) return;
     try {
       await apiFetch(`/departments/${id}`, { method: 'DELETE' });
       setDepartments((prev) => prev.filter((d) => d.id !== id));
       router.refresh();
-    } catch (err) { alert(err instanceof Error ? err.message : 'Failed'); }
+    } catch (err) { toast.error(err instanceof Error ? err.message : 'Failed'); }
   }
 
   return (

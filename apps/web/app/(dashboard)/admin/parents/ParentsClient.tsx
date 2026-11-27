@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { apiFetch } from '@/lib/api';
 import { CreateParentInput } from '@school-manager/types';
+import { useConfirm, useToast } from '@/components/ui/Feedback';
 
 type Child = { admissionNo: string; studentName: string; relationship: string };
 type Parent = { userId: string; fullName: string; email: string | null; phone: string | null; children: Child[] };
@@ -58,13 +59,16 @@ export default function ParentsClient({ initialParents, students }: Props) {
     }
   }
 
+  const toast = useToast();
+  const confirm = useConfirm();
+
   async function handleRemove(userId: string, name: string) {
-    if (!confirm(`Remove ${name}? They will no longer be able to log in.`)) return;
+    if (!(await confirm({ title: `Remove ${name}?`, body: 'They will no longer be able to log in.', confirmLabel: 'Remove', tone: 'danger' }))) return;
     try {
       await apiFetch(`/guardians/${userId}`, { method: 'DELETE' });
       setParents(prev => prev.filter(p => p.userId !== userId));
     } catch (e: any) {
-      alert(e.message ?? 'Failed to remove parent');
+      toast.error(e.message ?? 'Failed to remove parent');
     }
   }
 

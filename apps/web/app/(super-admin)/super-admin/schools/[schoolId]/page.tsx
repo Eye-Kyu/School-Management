@@ -16,6 +16,7 @@ import {
   type PrivilegedAccessScope,
 } from '@/lib/privilegedAccess';
 import StatCard from '../../../StatCard';
+import { useConfirm } from '@/components/ui/Feedback';
 
 type SchoolStatus = 'ACTIVE' | 'INACTIVE' | 'SUSPENDED' | 'ARCHIVED';
 
@@ -385,8 +386,10 @@ function SchoolProfileCard({ school, onUpdated }: { school: School; onUpdated: (
     }
   }
 
+  const confirm = useConfirm();
+
   async function changeStatus(next: SchoolStatus) {
-    if (!confirm(`Change status to ${next}?`)) return;
+    if (!(await confirm({ title: `Change status to ${next}?`, confirmLabel: 'Change status' }))) return;
     const reason = window.prompt('Reason (optional):') ?? undefined;
     setStatusBusy(true);
     setErr('');
@@ -562,8 +565,10 @@ function InvoicesSection({ schoolId, subscription }: { schoolId: string; subscri
     }
   }
 
+  const confirm = useConfirm();
+
   async function updateStatus(invoiceId: string, status: 'PAID' | 'CANCELLED') {
-    if (!confirm(`Mark this invoice as ${status}?`)) return;
+    if (!(await confirm({ title: `Mark this invoice as ${status}?`, confirmLabel: status === 'PAID' ? 'Mark paid' : 'Cancel invoice', cancelLabel: 'Go back', tone: status === 'CANCELLED' ? 'danger' : 'default' }))) return;
     setBusy(invoiceId);
     setErr('');
     try {
@@ -906,10 +911,12 @@ export default function SchoolDetailPage() {
 
   useEffect(load, [schoolId]);
 
+  const confirm = useConfirm();
+
   async function toggle(m: ModuleRow) {
     const next = !m.enabled;
     const verb = next ? 'enable' : 'disable';
-    if (!confirm(`${verb === 'enable' ? 'Enable' : 'Disable'} "${m.name}" for this school?`)) return;
+    if (!(await confirm({ title: `${verb === 'enable' ? 'Enable' : 'Disable'} "${m.name}" for this school?`, confirmLabel: verb === 'enable' ? 'Enable' : 'Disable', tone: verb === 'enable' ? 'default' : 'danger' }))) return;
 
     setBusyKey(m.key);
     setErr('');

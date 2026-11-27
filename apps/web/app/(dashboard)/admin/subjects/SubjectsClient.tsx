@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { apiFetch } from '@/lib/api';
 import { CreateSubjectInput } from '@school-manager/types';
+import { useConfirm, useToast } from '@/components/ui/Feedback';
 
 type SubjectRow = { id: string; name: string; code: string };
 
@@ -36,13 +37,16 @@ export default function SubjectsClient({ initialSubjects }: { initialSubjects: S
     } finally { setLoading(false); }
   }
 
+  const toast = useToast();
+  const confirm = useConfirm();
+
   async function handleDelete(id: string) {
-    if (!confirm('Delete this subject? Existing timetable slots will be removed.')) return;
+    if (!(await confirm({ title: 'Delete this subject?', body: 'Its existing timetable slots will be removed.', confirmLabel: 'Delete', tone: 'danger' }))) return;
     try {
       await apiFetch(`/subjects/${id}`, { method: 'DELETE' });
       setSubjects((prev) => prev.filter((s) => s.id !== id));
       router.refresh();
-    } catch (err) { alert(err instanceof Error ? err.message : 'Failed'); }
+    } catch (err) { toast.error(err instanceof Error ? err.message : 'Failed'); }
   }
 
   return (

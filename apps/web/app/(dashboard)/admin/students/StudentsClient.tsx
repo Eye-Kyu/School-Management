@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { apiFetch } from '@/lib/api';
 import { CreateStudentInput } from '@school-manager/types';
+import { useConfirm, useToast } from '@/components/ui/Feedback';
 
 type StudentRow = {
   id: string;
@@ -128,13 +129,16 @@ export default function StudentsClient({
     } finally { setImporting(false); }
   }
 
+  const toast = useToast();
+  const confirm = useConfirm();
+
   async function handleDeactivate(id: string) {
-    if (!confirm('Remove this student from the school?')) return;
+    if (!(await confirm({ title: 'Remove this student from the school?', confirmLabel: 'Remove', tone: 'danger' }))) return;
     try {
       await apiFetch(`/students/${id}`, { method: 'DELETE' });
       setStudents((prev) => prev.filter((s) => s.id !== id));
       router.refresh();
-    } catch (err) { alert(err instanceof Error ? err.message : 'Failed'); }
+    } catch (err) { toast.error(err instanceof Error ? err.message : 'Failed'); }
   }
 
   return (

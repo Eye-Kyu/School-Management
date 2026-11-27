@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import Link from 'next/link';
 import { apiFetch } from '@/lib/api';
+import { useConfirm, useToast } from '@/components/ui/Feedback';
 
 type Assessment = {
   id: string;
@@ -77,14 +78,17 @@ export default function AssessmentsClient({
     }
   }
 
+  const toast = useToast();
+  const confirm = useConfirm();
+
   async function handleDelete(id: string) {
-    if (!confirm('Delete this assessment and all its scores?')) return;
+    if (!(await confirm({ title: 'Delete this assessment?', body: 'All of its scores will be deleted too.', confirmLabel: 'Delete', tone: 'danger' }))) return;
     setDeleting(id);
     try {
       await apiFetch(`/assessments/${id}`, { method: 'DELETE' });
       setAssessments((prev) => prev.filter((a) => a.id !== id));
     } catch (err) {
-      alert(err instanceof Error ? err.message : 'Delete failed');
+      toast.error(err instanceof Error ? err.message : 'Delete failed');
     } finally {
       setDeleting(null);
     }

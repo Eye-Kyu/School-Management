@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { apiFetch } from '@/lib/api';
 import { CreateTermInput } from '@school-manager/types';
+import { useToast } from '@/components/ui/Feedback';
 
 type TermRow = { id: string; name: string; start_date: string; end_date: string; is_current: boolean };
 
@@ -41,12 +42,14 @@ export default function TermsClient({ initialTerms }: { initialTerms: TermRow[] 
     } finally { setLoading(false); }
   }
 
+  const toast = useToast();
+
   async function handleSetCurrent(id: string) {
     try {
       await apiFetch(`/terms/${id}/set-current`, { method: 'PATCH' });
       setTerms((prev) => prev.map((t) => ({ ...t, is_current: t.id === id })));
       router.refresh();
-    } catch (err) { alert(err instanceof Error ? err.message : 'Failed'); }
+    } catch (err) { toast.error(err instanceof Error ? err.message : 'Failed'); }
   }
 
   return (

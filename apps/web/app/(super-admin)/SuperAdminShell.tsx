@@ -24,6 +24,7 @@ import {
   type PrivilegedAccessGrant,
 } from '@/lib/privilegedAccess';
 import type { PlatformPermission } from '@school-manager/types';
+import { useConfirm } from '@/components/ui/Feedback';
 
 type NavItem = { href: string; label: string; permissionKey?: PlatformPermission };
 type NavGroup = { heading: string; items: NavItem[] };
@@ -110,9 +111,11 @@ export default function SuperAdminShell({
     };
   }, [loadActiveGrant]);
 
+  const confirm = useConfirm();
+
   async function endSession() {
     if (!activeGrant) return;
-    if (!confirm('End this privileged access session now?')) return;
+    if (!(await confirm({ title: 'End this privileged access session now?', confirmLabel: 'End session', tone: 'danger' }))) return;
     setEndingGrant(true);
     try {
       await apiFetch(`/super-admin/privileged-access/grants/${activeGrant.id}/end`, { method: 'POST' });

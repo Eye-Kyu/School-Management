@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { apiFetch, API_BASE } from '@/lib/api';
+import { useConfirm, useToast } from '@/components/ui/Feedback';
 
 type SchoolEvent = {
   id: string;
@@ -113,14 +114,17 @@ export default function EventsClient({
     }
   }
 
+  const toast = useToast();
+  const confirm = useConfirm();
+
   async function handleDelete(id: string) {
-    if (!confirm('Delete this event?')) return;
+    if (!(await confirm({ title: 'Delete this event?', confirmLabel: 'Delete', tone: 'danger' }))) return;
     try {
       await apiFetch(`/events/${id}`, { method: 'DELETE' });
       setEvents((prev) => prev.filter((ev) => ev.id !== id));
       router.refresh();
     } catch (err) {
-      alert(err instanceof Error ? err.message : 'Delete failed');
+      toast.error(err instanceof Error ? err.message : 'Delete failed');
     }
   }
 

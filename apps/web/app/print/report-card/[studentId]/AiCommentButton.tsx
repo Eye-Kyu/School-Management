@@ -2,6 +2,7 @@
 
 import { useState } from 'react';
 import { apiFetch } from '@/lib/api';
+import { useToast } from '@/components/ui/Feedback';
 
 export default function AiCommentButton({
   studentId,
@@ -16,6 +17,8 @@ export default function AiCommentButton({
   const [notes, setNotes] = useState('');
   const [expanded, setExpanded] = useState(false);
 
+  const toast = useToast();
+
   async function draft() {
     setLoading(true);
     try {
@@ -26,7 +29,7 @@ export default function AiCommentButton({
       onDraft(comment);
       setExpanded(false);
     } catch (err) {
-      alert(err instanceof Error ? err.message : 'AI draft failed');
+      toast.error(err instanceof Error ? err.message : 'AI draft failed');
     } finally {
       setLoading(false);
     }

@@ -3,6 +3,7 @@
 import { useState, useEffect } from 'react';
 import { useSearchParams } from 'next/navigation';
 import { apiFetch } from '@/lib/api';
+import { useToast } from '@/components/ui/Feedback';
 
 type Balance = {
   id: string;
@@ -67,6 +68,8 @@ export default function ParentFeesClient({
     if (searchParams.get('payment') === 'done') setPaymentSuccess(true);
   }, [searchParams]);
 
+  const toast = useToast();
+
   async function handlePay(b: Balance) {
     const amount = parseFloat(payAmount[b.id] ?? '') || (Number(b.amount_due) - Number(b.amount_paid));
     if (!amount || amount <= 0) return;
@@ -78,7 +81,7 @@ export default function ParentFeesClient({
       );
       window.location.href = authorizationUrl;
     } catch (err) {
-      alert(err instanceof Error ? err.message : 'Payment initialization failed');
+      toast.error(err instanceof Error ? err.message : 'Payment initialization failed');
       setPayingId(null);
     }
   }

@@ -5,6 +5,7 @@ import { createClient } from '@/lib/supabase/client';
 import { useRouter } from 'next/navigation';
 import { useModuleAccess } from '@/lib/hooks/useModuleAccess';
 import AiCommentButton from './AiCommentButton';
+import { useConfirm } from '@/components/ui/Feedback';
 
 export default function CommentForm({
   studentId, termId, existing, locked, canSign, isAdmin,
@@ -50,8 +51,10 @@ export default function CommentForm({
     router.refresh();
   }
 
+  const confirm = useConfirm();
+
   async function signOff() {
-    if (!confirm('Sign off this report card? It will be locked from further teacher edits.')) return;
+    if (!(await confirm({ title: 'Sign off this report card?', body: 'It will be locked from further teacher edits.', confirmLabel: 'Sign off' }))) return;
     setSigning(true);
     setError('');
     const { data: userRow } = await supabase.from('users').select('id, school_id').maybeSingle();

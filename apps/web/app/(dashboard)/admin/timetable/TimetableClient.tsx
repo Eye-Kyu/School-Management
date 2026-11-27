@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation';
 import { apiFetch } from '@/lib/api';
 import { CreateTimetableSlotInput } from '@school-manager/types';
 import { DAYS, DAY_LABELS, formatTime } from '@/lib/utils/days';
+import { useConfirm, useToast } from '@/components/ui/Feedback';
 
 type Slot = {
   id: string; day_of_week: string; start_time: string; end_time: string; room: string | null;
@@ -73,13 +74,16 @@ export default function TimetableClient({
     } finally { setLoading(false); }
   }
 
+  const toast = useToast();
+  const confirm = useConfirm();
+
   async function handleDelete(id: string) {
-    if (!confirm('Remove this timetable slot?')) return;
+    if (!(await confirm({ title: 'Remove this timetable slot?', confirmLabel: 'Remove', tone: 'danger' }))) return;
     try {
       await apiFetch(`/timetable/${id}`, { method: 'DELETE' });
       setSlots((prev) => prev.filter((s) => s.id !== id));
       router.refresh();
-    } catch (err) { alert(err instanceof Error ? err.message : 'Failed'); }
+    } catch (err) { toast.error(err instanceof Error ? err.message : 'Failed'); }
   }
 
   return (

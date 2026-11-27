@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { apiFetch } from '@/lib/api';
 import { CreateClassInput } from '@school-manager/types';
+import { useConfirm, useToast } from '@/components/ui/Feedback';
 
 type ClassRow = { id: string; name: string; grade_level: number; stream: string | null };
 type TeacherOption = { id: string; full_name: string; is_class_teacher_of: string | null };
@@ -54,6 +55,9 @@ export default function ClassesClient({
     }
   }
 
+  const toast = useToast();
+  const confirm = useConfirm();
+
   async function handleSetClassTeacher(classId: string, className: string, newTeacherId: string) {
     const outgoing = classTeachers.find((t) => t.is_class_teacher_of === classId);
     const incoming = newTeacherId ? classTeachers.find((t) => t.id === newTeacherId) : null;
@@ -67,7 +71,7 @@ export default function ClassesClient({
       warnings.push(`${outgoing.full_name} has not yet signed off this term's report cards for ${className}.`);
     }
     if (warnings.length > 0) {
-      if (!confirm(`${warnings.join('\n')}\n\nContinue anyway?`)) return;
+      if (!(await confirm({ title: 'Change class teacher?', body: warnings.join('\n'), confirmLabel: 'Continue anyway' }))) return;
     }
 
     const prevClassTeachers = classTeachers;
@@ -85,18 +89,18 @@ export default function ClassesClient({
       router.refresh();
     } catch (err) {
       setClassTeachers(prevClassTeachers);
-      alert(err instanceof Error ? err.message : 'Failed to set class teacher');
+      toast.error(err instanceof Error ? err.message : 'Failed to set class teacher');
     }
   }
 
   async function handleDelete(id: string) {
-    if (!confirm('Archive this class? Students will remain but the class will be hidden.')) return;
+    if (!(await confirm({ title: 'Archive this class?', body: 'Students will remain, but the class will be hidden.', confirmLabel: 'Archive', tone: 'danger' }))) return;
     try {
       await apiFetch(`/classes/${id}`, { method: 'DELETE' });
       setClasses((prev) => prev.filter((c) => c.id !== id));
       router.refresh();
     } catch (err) {
-      alert(err instanceof Error ? err.message : 'Failed to delete');
+      toast.error(err instanceof Error ? err.message : 'Failed to delete');
     }
   }
 

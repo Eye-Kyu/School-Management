@@ -1,6 +1,7 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
 import { usePathname } from 'next/navigation';
 import Link from 'next/link';
 import LogoutButton from './LogoutButton';
@@ -8,10 +9,11 @@ import AvatarDropdown from '@/components/AvatarDropdown';
 import NotificationBell from '@/components/NotificationBell';
 import ChildSwitcher, { type SwitcherChild } from '@/components/ChildSwitcher';
 import { PER_CHILD_PATHS } from '@/lib/parent/activeChild';
-import { apiFetch } from '@/lib/api';
+import { useDashboardFeed, DASHBOARD_FEED_QUERY_KEY } from '@/lib/hooks/useDashboardFeed';
+import { feedUnreadTotal, navBadgeCounts } from '@/lib/dashboardFeed/navCounts';
 import { useModuleAccess } from '@/lib/hooks/useModuleAccess';
 
-type NavItem = { href: string; label: string; badgeKey?: string; moduleKey?: string };
+type NavItem = { href: string; label: string; moduleKey?: string };
 
 const NAV: Record<string, NavItem[]> = {
   ADMIN: [
@@ -62,7 +64,7 @@ const NAV: Record<string, NavItem[]> = {
     { href: '/leaderboard',         label: 'Leaderboard', moduleKey: 'behaviour_tracking' },
     { href: '/teacher/permission-slips', label: 'Permission Slips', moduleKey: 'permission_slips' },
     { href: '/documents',           label: 'Documents', moduleKey: 'document_library' },
-    { href: '/messages',            label: 'Messages', badgeKey: 'messages' },
+    { href: '/messages',            label: 'Messages' },
   ],
   STUDENT: [
     { href: '/student',             label: 'Dashboard' },
@@ -88,7 +90,7 @@ const NAV: Record<string, NavItem[]> = {
     { href: '/parent/permission-slips',   label: 'Permission Slips', moduleKey: 'permission_slips' },
     { href: '/leaderboard',               label: 'Leaderboard', moduleKey: 'behaviour_tracking' },
     { href: '/documents',           label: 'Documents', moduleKey: 'document_library' },
-    { href: '/messages',            label: 'Messages', badgeKey: 'messages' },
+    { href: '/messages',            label: 'Messages' },
   ],
   SUPER_ADMIN: [
     { href: '/super-admin', label: 'Schools' },
@@ -146,7 +148,7 @@ function NavLink({
     >
       <span className="truncate">{label}</span>
       {badge ? (
-        <span className="nav-badge tabular" aria-label={`${badge} unread`}>
+        <span className="nav-badge tabular" aria-label={`${badge} waiting`}>
           {badge > 99 ? '99+' : badge}
         </span>
       ) : null}
@@ -179,16 +181,20 @@ export default function DashboardShell({
 }) {
   const pathname = usePathname();
   const [sidebarOpen, setSidebarOpen] = useState(false);
-  const [msgUnread, setMsgUnread] = useState(0);
   const { isModuleEnabled } = useModuleAccess();
 
+  // Bell + sidebar badges come from the same dashboard-feed query the
+  // dashboard renders (one request, one cache entry; mark-read mutations
+  // update all three at once). Refreshed on navigation, as the old per-page
+  // counts were; the API side caches each user's feed for 60s and drops it
+  // when something they act on changes.
+  const { data: feed } = useDashboardFeed();
+  const queryClient = useQueryClient();
+  const firstPath = useRef(true);
   useEffect(() => {
-    if (role === 'TEACHER' || role === 'PARENT') {
-      apiFetch<{ count: number }>('/messaging/unread-count')
-        .then((r) => setMsgUnread(r.count))
-        .catch(() => {});
-    }
-  }, [role, pathname]);
+    if (firstPath.current) { firstPath.current = false; return; }
+    queryClient.invalidateQueries({ queryKey: DASHBOARD_FEED_QUERY_KEY, exact: true });
+  }, [pathname, queryClient]);
 
   // Escape closes the mobile drawer.
   useEffect(() => {
@@ -198,11 +204,10 @@ export default function DashboardShell({
     return () => document.removeEventListener('keydown', onKey);
   }, [sidebarOpen]);
 
-  const links = (NAV[role] ?? [])
-    .filter((link) => !link.moduleKey || isModuleEnabled(link.moduleKey))
-    .map((link) =>
-      link.badgeKey === 'messages' ? { ...link, badge: msgUnread || undefined } : link,
-    );
+  const visible = (NAV[role] ?? []).filter((link) => !link.moduleKey || isModuleEnabled(link.moduleKey));
+  // The dashboard (first item) already lists everything, so it never gets a badge.
+  const badges = navBadgeCounts(feed, visible.map((l) => l.href), [visible[0]?.href ?? '']);
+  const links: (NavItem & { badge?: number })[] = visible.map((link) => ({ ...link, badge: badges[link.href] || undefined }));
   const close = () => setSidebarOpen(false);
   const activeHref = activeHrefFor(pathname, links.map((l) => l.href));
   const showChildSwitcher =
@@ -267,7 +272,7 @@ export default function DashboardShell({
           {showChildSwitcher && (
             <ChildSwitcher items={parentChildren} activeId={activeChildId} />
           )}
-          <NotificationBell />
+          <NotificationBell count={feedUnreadTotal(feed)} />
           <span className="text-sm text-slate-600 hidden lg:block truncate max-w-[160px]">{displayName}</span>
           <AvatarDropdown name={displayName} avatarUrl={avatarUrl} role={role} />
         </div>
