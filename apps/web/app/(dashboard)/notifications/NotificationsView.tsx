@@ -6,6 +6,7 @@ import { Badge } from '@school-manager/ui';
 import { timeAgo } from '@/lib/utils/timeAgo';
 import { useMarkFeedItemsRead, useMarkConversationRead, useMarkAllFeedRead } from '@/lib/hooks/useDashboardFeed';
 import AcknowledgeButton from './AcknowledgeButton';
+import { Icon } from '@/components/ui/Icon';
 
 type AlertItem = {
   id: string; kind: 'notification'; title: string; body: string;
@@ -92,7 +93,7 @@ export default function NotificationsView({
               <div className="flex items-center gap-2 shrink-0">
                 {a.notifType === 'ABSENT_STUDENT' && (
                   a.acknowledgedAt
-                    ? <span className="text-xs text-emerald-600 font-medium">✓ Acknowledged</span>
+                    ? <span className="inline-flex items-center gap-1 text-xs text-emerald-700 font-medium"><Icon name="check" className="w-3.5 h-3.5" />Acknowledged</span>
                     : <AcknowledgeButton id={a.id} />
                 )}
                 {!a.isRead && (

@@ -4,6 +4,8 @@ import { useState, useEffect } from 'react';
 import { useSearchParams } from 'next/navigation';
 import { apiFetch } from '@/lib/api';
 import { useToast } from '@/components/ui/Feedback';
+import { TableScroll } from '@/components/ui/TableScroll';
+import { Icon } from '@/components/ui/Icon';
 
 type Balance = {
   id: string;
@@ -123,7 +125,7 @@ export default function ParentFeesClient({
 
       {paymentSuccess && (
         <div className="bg-emerald-50 border border-emerald-200 rounded-xl px-5 py-4 flex items-center gap-3">
-          <span className="text-2xl">✓</span>
+          <Icon name="check" className="w-6 h-6 text-emerald-700" />
           <div>
             <p className="font-semibold text-emerald-800">Payment received!</p>
             <p className="text-sm text-emerald-600">Your payment has been confirmed. Your balance will update shortly.</p>
@@ -249,34 +251,36 @@ export default function ParentFeesClient({
                       {payments.length === 0 ? (
                         <p className="text-xs text-slate-500">No payments recorded yet.</p>
                       ) : (
-                        <table className="w-full text-xs">
-                          <thead>
-                            <tr className="text-slate-500 border-b border-slate-100">
-                              <th className="text-left pb-1 font-medium">Date</th>
-                              <th className="text-left pb-1 font-medium">Method</th>
-                              <th className="text-right pb-1 font-medium">Amount</th>
-                              <th className="text-left pb-1 font-medium hidden sm:table-cell">Reference</th>
-                            </tr>
-                          </thead>
-                          <tbody className="divide-y divide-slate-50">
-                            {payments.map((p) => (
-                              <tr key={p.id}>
-                                <td className="py-1.5 text-slate-600">
-                                  {new Date(p.paid_date).toLocaleDateString()}
-                                </td>
-                                <td className="py-1.5 text-slate-600">
-                                  {METHOD_LABEL[p.payment_method] ?? p.payment_method}
-                                </td>
-                                <td className="py-1.5 text-right font-medium text-emerald-700">
-                                  {b.currency} {Number(p.amount).toLocaleString()}
-                                </td>
-                                <td className="py-1.5 text-slate-500 hidden sm:table-cell">
-                                  {p.reference_no ?? '—'}
-                                </td>
+                        <TableScroll label="Payment history">
+                          <table className="w-full text-xs">
+                            <thead>
+                              <tr className="text-slate-500 border-b border-slate-100">
+                                <th className="text-left pb-1 font-medium">Date</th>
+                                <th className="text-left pb-1 font-medium">Method</th>
+                                <th className="text-right pb-1 font-medium">Amount</th>
+                                <th className="text-left pb-1 font-medium hidden sm:table-cell">Reference</th>
                               </tr>
-                            ))}
-                          </tbody>
-                        </table>
+                            </thead>
+                            <tbody className="divide-y divide-slate-50">
+                              {payments.map((p) => (
+                                <tr key={p.id}>
+                                  <td className="py-1.5 text-slate-600">
+                                    {new Date(p.paid_date).toLocaleDateString()}
+                                  </td>
+                                  <td className="py-1.5 text-slate-600">
+                                    {METHOD_LABEL[p.payment_method] ?? p.payment_method}
+                                  </td>
+                                  <td className="py-1.5 text-right font-medium text-emerald-700">
+                                    {b.currency} {Number(p.amount).toLocaleString()}
+                                  </td>
+                                  <td className="py-1.5 text-slate-500 hidden sm:table-cell">
+                                    {p.reference_no ?? '—'}
+                                  </td>
+                                </tr>
+                              ))}
+                            </tbody>
+                          </table>
+                        </TableScroll>
                       )}
                     </div>
                   )}

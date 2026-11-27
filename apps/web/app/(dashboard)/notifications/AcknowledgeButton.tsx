@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { apiFetch } from '@/lib/api';
 import { DASHBOARD_FEED_QUERY_KEY, DASHBOARD_FEED_UNREAD_COUNT_QUERY_KEY } from '@/lib/hooks/useDashboardFeed';
+import { Icon } from '@/components/ui/Icon';
 
 export default function AcknowledgeButton({ id }: { id: string }) {
   const [done, setDone] = useState(false);
@@ -11,7 +12,7 @@ export default function AcknowledgeButton({ id }: { id: string }) {
   const queryClient = useQueryClient();
 
   if (done) {
-    return <span className="text-xs text-emerald-600 font-medium">✓ Acknowledged</span>;
+    return <span className="inline-flex items-center gap-1 text-xs text-emerald-700 font-medium"><Icon name="check" className="w-3.5 h-3.5" />Acknowledged</span>;
   }
 
   return (

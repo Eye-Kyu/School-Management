@@ -3,6 +3,7 @@ import { createClient } from '@/lib/supabase/server';
 import BackButton from '@/components/BackButton';
 import UserAvatar from '@/components/UserAvatar';
 import ThreadClient from './ThreadClient';
+import { Icon } from '@/components/ui/Icon';
 
 export default async function ThreadPage({ params }: { params: { id: string } }) {
   const supabase = createClient();
@@ -60,7 +61,7 @@ export default async function ThreadPage({ params }: { params: { id: string } })
           )}
         </div>
         {conv.is_flagged && (
-          <span className="ml-auto text-xs bg-rose-100 text-rose-600 font-medium px-2 py-0.5 rounded-full">⚑ flagged</span>
+          <span className="ml-auto inline-flex items-center gap-1 text-xs bg-rose-100 text-rose-700 font-medium px-2 py-0.5 rounded-full"><Icon name="flag" className="w-3 h-3" />Flagged</span>
         )}
       </div>
 

@@ -2,6 +2,7 @@ import { createClient } from '@/lib/supabase/server';
 import BackButton from '@/components/BackButton';
 import { pickActiveChild } from '@/lib/parent/activeChild';
 import { getSavedChildId } from '@/lib/parent/getActiveChildId';
+import { Icon } from '@/components/ui/Icon';
 
 type Assignment = {
   id: string;
@@ -138,7 +139,7 @@ export default async function ParentHomeworkPage({
                     {hw.graderNote && <p className="text-xs text-slate-500 mt-0.5">&quot;{hw.graderNote}&quot;</p>}
                   </div>
                   <div className="shrink-0 flex flex-col items-end gap-1">
-                    <span className="text-xs bg-green-50 text-green-700 border border-green-200 px-2 py-0.5 rounded font-medium">✓ Done</span>
+                    <span className="inline-flex items-center gap-1 text-xs bg-green-50 text-green-700 border border-green-200 px-2 py-0.5 rounded font-medium"><Icon name="check" className="w-3.5 h-3.5" />Done</span>
                     {hw.score != null && (
                       <span className="text-xs bg-violet-50 text-violet-700 border border-violet-200 px-2 py-0.5 rounded font-medium">
                         Score: {hw.score}{hw.max_score != null ? `/${hw.max_score}` : ''}

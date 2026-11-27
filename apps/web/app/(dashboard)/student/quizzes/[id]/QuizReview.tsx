@@ -1,6 +1,7 @@
 'use client';
 
 import { useRouter } from 'next/navigation';
+import { Icon } from '@/components/ui/Icon';
 
 type Option = { id: string; text: string };
 type Question = {
@@ -63,7 +64,7 @@ export default function QuizReview({
                   <span className={`shrink-0 text-xs font-medium px-2 py-0.5 rounded-full ${
                     isCorrect ? 'bg-emerald-100 text-emerald-700' : 'bg-rose-100 text-rose-700'
                   }`}>
-                    {isCorrect ? '✓ Correct' : '✗ Incorrect'}
+                    <Icon name={isCorrect ? 'check' : 'x'} className="w-3.5 h-3.5" /> {isCorrect ? 'Correct' : 'Incorrect'}
                   </span>
                 )}
               </div>

@@ -2,6 +2,7 @@
 
 import { useState } from 'react';
 import { apiFetch } from '@/lib/api';
+import { Icon } from '@/components/ui/Icon';
 
 export default function EmailReportCardButton({
   studentId, termId, reportCardUrl,
@@ -25,7 +26,7 @@ export default function EmailReportCardButton({
     }
   }
 
-  if (state === 'sent') return <span className="text-xs text-emerald-600 font-medium">✓ Emailed</span>;
+  if (state === 'sent') return <span className="inline-flex items-center gap-1 text-xs text-emerald-700 font-medium"><Icon name="check" className="w-3.5 h-3.5" />Emailed</span>;
   if (state === 'error') return <span className="text-xs text-rose-500">Failed</span>;
 
   return (
@@ -34,7 +35,7 @@ export default function EmailReportCardButton({
       disabled={state === 'sending'}
       className="text-xs border border-violet-200 text-violet-700 bg-violet-50 px-3 py-1 rounded-lg hover:bg-violet-100 disabled:opacity-50"
     >
-      {state === 'sending' ? 'Sending…' : '✉ Email parents'}
+      {state === 'sending' ? 'Sending…' : 'Email parents'}
     </button>
   );
 }

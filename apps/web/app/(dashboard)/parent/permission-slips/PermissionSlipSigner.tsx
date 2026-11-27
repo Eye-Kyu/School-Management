@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import { createClient } from '@/lib/supabase/client';
 import posthog from 'posthog-js';
+import { Icon } from '@/components/ui/Icon';
 
 type Slip = {
   id: string; title: string; description: string | null;
@@ -102,8 +103,8 @@ export default function PermissionSlipSigner({
                 )}
               </div>
               {isSigned && (
-                <span className="shrink-0 text-xs bg-emerald-100 text-emerald-700 font-semibold px-2.5 py-1 rounded-full">
-                  ✓ Signed
+                <span className="shrink-0 inline-flex items-center gap-1 text-xs bg-emerald-100 text-emerald-700 font-semibold px-2.5 py-1 rounded-full">
+                  <Icon name="check" className="w-3.5 h-3.5" />Signed
                 </span>
               )}
             </div>

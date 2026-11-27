@@ -7,6 +7,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { Badge } from '@school-manager/ui';
 import { apiFetch } from '@/lib/api';
 import posthog from 'posthog-js';
+import { TableScroll } from '@/components/ui/TableScroll';
 
 type RosterStudent = {
   id: string;
@@ -376,61 +377,63 @@ export default function AttendanceClient({
 
           {/* Roster table */}
           <div className="bg-white border border-slate-200 rounded-lg overflow-hidden">
-            <table className="w-full text-sm">
-              <thead className="bg-slate-50 border-b border-slate-200">
-                <tr>
-                  <th className="px-4 py-2 text-left text-xs font-medium text-slate-500">Student</th>
-                  <th className="px-4 py-2 text-left text-xs font-medium text-slate-500">Adm No</th>
-                  {STATUSES.map((s) => (
-                    <th key={s} scope="col" className="px-3 py-2 text-center text-xs font-medium text-slate-500">
-                      {STATUS_LABEL[s]}
-                    </th>
-                  ))}
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100">
-                {roster.map((student) => {
-                  const current = statuses[student.id] ?? 'PRESENT';
-                  const locked = student.excusedByAbsenceRequest;
-                  return (
-                    <tr key={student.id} className={locked ? 'bg-slate-50 text-slate-500' : 'hover:bg-slate-50'}>
-                      <td className="px-4 py-2.5 font-medium">
-                        {student.fullName}
-                        {currentPrefect?.studentId === student.id && (
-                          <Badge variant="classPrefect" className="ml-2">Prefect</Badge>
-                        )}
-                        {locked && (
-                          <Badge variant="secondary" className="ml-2">Approved absence</Badge>
-                        )}
-                        {isClassTeacher && (
-                          <Link
-                            href={`/students/${student.id}/360`}
-                            className="ml-2 text-xs text-violet-600 hover:text-violet-800 transition-colors"
-                          >
-                            View 360
-                          </Link>
-                        )}
-                      </td>
-                      <td className="px-4 py-2.5 text-slate-500 text-xs">{student.admissionNo}</td>
-                      {STATUSES.map((s) => (
-                        <td key={s} className="px-3 py-2.5 text-center">
-                          <input
-                            type="radio"
-                            name={`status-${student.id}`}
-                            value={s}
-                            checked={current === s}
-                            disabled={locked}
-                            onChange={() => setStatus(student.id, s)}
-                            aria-label={`${student.fullName} — ${STATUS_LABEL[s]}`}
-                            className="accent-slate-700 disabled:opacity-40"
-                          />
+            <TableScroll label="Class register">
+              <table className="w-full text-sm">
+                <thead className="bg-slate-50 border-b border-slate-200">
+                  <tr>
+                    <th className="px-4 py-2 text-left text-xs font-medium text-slate-500">Student</th>
+                    <th className="px-4 py-2 text-left text-xs font-medium text-slate-500">Adm No</th>
+                    {STATUSES.map((s) => (
+                      <th key={s} scope="col" className="px-3 py-2 text-center text-xs font-medium text-slate-500">
+                        {STATUS_LABEL[s]}
+                      </th>
+                    ))}
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100">
+                  {roster.map((student) => {
+                    const current = statuses[student.id] ?? 'PRESENT';
+                    const locked = student.excusedByAbsenceRequest;
+                    return (
+                      <tr key={student.id} className={locked ? 'bg-slate-50 text-slate-500' : 'hover:bg-slate-50'}>
+                        <td className="px-4 py-2.5 font-medium">
+                          {student.fullName}
+                          {currentPrefect?.studentId === student.id && (
+                            <Badge variant="classPrefect" className="ml-2">Prefect</Badge>
+                          )}
+                          {locked && (
+                            <Badge variant="secondary" className="ml-2">Approved absence</Badge>
+                          )}
+                          {isClassTeacher && (
+                            <Link
+                              href={`/students/${student.id}/360`}
+                              className="ml-2 text-xs text-violet-600 hover:text-violet-800 transition-colors"
+                            >
+                              View 360
+                            </Link>
+                          )}
                         </td>
-                      ))}
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
+                        <td className="px-4 py-2.5 text-slate-500 text-xs">{student.admissionNo}</td>
+                        {STATUSES.map((s) => (
+                          <td key={s} className="px-3 py-2.5 text-center">
+                            <input
+                              type="radio"
+                              name={`status-${student.id}`}
+                              value={s}
+                              checked={current === s}
+                              disabled={locked}
+                              onChange={() => setStatus(student.id, s)}
+                              aria-label={`${student.fullName} — ${STATUS_LABEL[s]}`}
+                              className="accent-slate-700 disabled:opacity-40"
+                            />
+                          </td>
+                        ))}
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </TableScroll>
           </div>
 
           {/* Quick-select all */}

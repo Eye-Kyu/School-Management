@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { apiFetch, API_BASE } from '@/lib/api';
 import { useConfirm, useToast } from '@/components/ui/Feedback';
+import { TableScroll } from '@/components/ui/TableScroll';
 
 type SchoolEvent = {
   id: string;
@@ -299,39 +300,41 @@ function EventTable({
 }) {
   return (
     <div className="overflow-hidden rounded-lg border border-slate-200 bg-white">
-      <table className="min-w-full divide-y divide-slate-200 text-sm">
-        <thead className="bg-slate-50">
-          <tr>
-            <th className="px-4 py-3 text-left font-medium text-slate-500">Event</th>
-            <th className="px-4 py-3 text-left font-medium text-slate-500">Type</th>
-            <th className="px-4 py-3 text-left font-medium text-slate-500">Date</th>
-            <th className="px-4 py-3 text-left font-medium text-slate-500">Audience</th>
-            <th className="px-4 py-3" />
-          </tr>
-        </thead>
-        <tbody className="divide-y divide-slate-100">
-          {events.map((ev) => (
-            <tr key={ev.id} className="hover:bg-slate-50">
-              <td className="px-4 py-3 font-medium text-slate-800">{ev.title}</td>
-              <td className="px-4 py-3">
-                <span className={`inline-flex rounded-full px-2 py-0.5 text-xs font-medium ${TYPE_COLORS[ev.event_type] ?? 'bg-slate-100 text-slate-600'}`}>
-                  {TYPE_LABELS[ev.event_type] ?? ev.event_type}
-                </span>
-              </td>
-              <td className="px-4 py-3 text-slate-600 whitespace-nowrap">{formatDate(ev.starts_at, ev.all_day)}</td>
-              <td className="px-4 py-3 text-slate-500">
-                {ev.audience === 'SCHOOL_WIDE' ? 'Everyone' : ev.audience === 'GRADE' ? `Grade ${ev.target_grade_level}` : 'Class'}
-              </td>
-              <td className="px-4 py-3 text-right">
-                <div className="flex justify-end gap-2">
-                  <button onClick={() => onEdit(ev)} className="text-xs text-slate-500 hover:text-slate-900">Edit</button>
-                  <button onClick={() => onDelete(ev.id)} className="text-xs text-red-500 hover:text-red-700">Delete</button>
-                </div>
-              </td>
+      <TableScroll label="Events">
+        <table className="min-w-full divide-y divide-slate-200 text-sm">
+          <thead className="bg-slate-50">
+            <tr>
+              <th className="px-4 py-3 text-left font-medium text-slate-500">Event</th>
+              <th className="px-4 py-3 text-left font-medium text-slate-500">Type</th>
+              <th className="px-4 py-3 text-left font-medium text-slate-500">Date</th>
+              <th className="px-4 py-3 text-left font-medium text-slate-500">Audience</th>
+              <th className="px-4 py-3" />
             </tr>
-          ))}
-        </tbody>
-      </table>
+          </thead>
+          <tbody className="divide-y divide-slate-100">
+            {events.map((ev) => (
+              <tr key={ev.id} className="hover:bg-slate-50">
+                <td className="px-4 py-3 font-medium text-slate-800">{ev.title}</td>
+                <td className="px-4 py-3">
+                  <span className={`inline-flex rounded-full px-2 py-0.5 text-xs font-medium ${TYPE_COLORS[ev.event_type] ?? 'bg-slate-100 text-slate-600'}`}>
+                    {TYPE_LABELS[ev.event_type] ?? ev.event_type}
+                  </span>
+                </td>
+                <td className="px-4 py-3 text-slate-600 whitespace-nowrap">{formatDate(ev.starts_at, ev.all_day)}</td>
+                <td className="px-4 py-3 text-slate-500">
+                  {ev.audience === 'SCHOOL_WIDE' ? 'Everyone' : ev.audience === 'GRADE' ? `Grade ${ev.target_grade_level}` : 'Class'}
+                </td>
+                <td className="px-4 py-3 text-right">
+                  <div className="flex justify-end gap-2">
+                    <button onClick={() => onEdit(ev)} className="text-xs text-slate-500 hover:text-slate-900">Edit</button>
+                    <button onClick={() => onDelete(ev.id)} className="text-xs text-red-500 hover:text-red-700">Delete</button>
+                  </div>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </TableScroll>
     </div>
   );
 }

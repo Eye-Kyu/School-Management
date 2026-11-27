@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation';
 import { apiFetch } from '@/lib/api';
 import { CreateParentInput } from '@school-manager/types';
 import { useConfirm, useToast } from '@/components/ui/Feedback';
+import { TableScroll } from '@/components/ui/TableScroll';
 
 type Child = { admissionNo: string; studentName: string; relationship: string };
 type Parent = { userId: string; fullName: string; email: string | null; phone: string | null; children: Child[] };
@@ -184,44 +185,46 @@ export default function ParentsClient({ initialParents, students }: Props) {
         </div>
       ) : (
         <div className="bg-white border border-slate-200 rounded-xl overflow-hidden">
-          <table className="w-full text-sm">
-            <thead className="bg-slate-50 border-b border-slate-200">
-              <tr>
-                <th className="text-left px-4 py-3 text-xs font-medium text-slate-500">Parent</th>
-                <th className="text-left px-4 py-3 text-xs font-medium text-slate-500">Contact</th>
-                <th className="text-left px-4 py-3 text-xs font-medium text-slate-500">Children</th>
-                <th className="px-4 py-3" />
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-100">
-              {parents.map(p => (
-                <tr key={p.userId} className="hover:bg-slate-50 transition-colors">
-                  <td className="px-4 py-3 font-medium text-slate-800">{p.fullName}</td>
-                  <td className="px-4 py-3 text-slate-500 text-xs">
-                    {p.email && <div>{p.email}</div>}
-                    {p.phone && <div>{p.phone}</div>}
-                  </td>
-                  <td className="px-4 py-3">
-                    <div className="flex flex-wrap gap-1">
-                      {p.children.map((c, i) => (
-                        <span key={i} className="text-xs bg-pink-50 text-pink-700 border border-pink-100 rounded-full px-2 py-0.5">
-                          {c.studentName} <span className="text-pink-400">({c.admissionNo})</span>
-                        </span>
-                      ))}
-                    </div>
-                  </td>
-                  <td className="px-4 py-3 text-right">
-                    <button
-                      onClick={() => handleRemove(p.userId, p.fullName)}
-                      className="text-xs text-rose-500 hover:text-rose-700 transition-colors"
-                    >
-                      Remove
-                    </button>
-                  </td>
+          <TableScroll label="Parents">
+            <table className="w-full text-sm">
+              <thead className="bg-slate-50 border-b border-slate-200">
+                <tr>
+                  <th className="text-left px-4 py-3 text-xs font-medium text-slate-500">Parent</th>
+                  <th className="text-left px-4 py-3 text-xs font-medium text-slate-500">Contact</th>
+                  <th className="text-left px-4 py-3 text-xs font-medium text-slate-500">Children</th>
+                  <th className="px-4 py-3" />
                 </tr>
-              ))}
-            </tbody>
-          </table>
+              </thead>
+              <tbody className="divide-y divide-slate-100">
+                {parents.map(p => (
+                  <tr key={p.userId} className="hover:bg-slate-50 transition-colors">
+                    <td className="px-4 py-3 font-medium text-slate-800">{p.fullName}</td>
+                    <td className="px-4 py-3 text-slate-500 text-xs">
+                      {p.email && <div>{p.email}</div>}
+                      {p.phone && <div>{p.phone}</div>}
+                    </td>
+                    <td className="px-4 py-3">
+                      <div className="flex flex-wrap gap-1">
+                        {p.children.map((c, i) => (
+                          <span key={i} className="text-xs bg-pink-50 text-pink-700 border border-pink-100 rounded-full px-2 py-0.5">
+                            {c.studentName} <span className="text-pink-400">({c.admissionNo})</span>
+                          </span>
+                        ))}
+                      </div>
+                    </td>
+                    <td className="px-4 py-3 text-right">
+                      <button
+                        onClick={() => handleRemove(p.userId, p.fullName)}
+                        className="text-xs text-rose-500 hover:text-rose-700 transition-colors"
+                      >
+                        Remove
+                      </button>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </TableScroll>
         </div>
       )}
     </div>

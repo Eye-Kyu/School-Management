@@ -5,6 +5,7 @@ import { createClient } from '@/lib/supabase/client';
 import AttachedDocumentsSection from '@/components/documents/AttachedDocumentsSection';
 import SubmissionFileLink from '@/components/SubmissionFileLink';
 import { ASSIGNMENTS_BUCKET, buildSubmissionPath } from '@/lib/assignments/submissionFiles';
+import { Icon } from '@/components/ui/Icon';
 
 type Assignment = {
   id: string; title: string; description: string | null; due_date: string;
@@ -142,7 +143,7 @@ export default function StudentAssignmentsClient({
                 {sub ? (
                   <div className="flex flex-col items-end gap-1">
                     <span className="text-xs font-medium text-emerald-600 bg-emerald-50 px-2 py-0.5 rounded-full">
-                      ✓ Submitted{sub.is_late ? ' (late)' : ''}
+                      <Icon name="check" className="w-3.5 h-3.5" /> Submitted{sub.is_late ? ' (late)' : ''}
                       {sub.grade_score != null ? ` · ${sub.grade_score}${a.max_score ? `/${a.max_score}` : ''}` : ''}
                     </span>
                     <p className="text-xs text-slate-500">

@@ -6,6 +6,7 @@ import { apiFetch } from '@/lib/api';
 import { CreateTimetableSlotInput } from '@school-manager/types';
 import { DAYS, DAY_LABELS, formatTime } from '@/lib/utils/days';
 import { useConfirm, useToast } from '@/components/ui/Feedback';
+import { Icon } from '@/components/ui/Icon';
 
 type Slot = {
   id: string; day_of_week: string; start_time: string; end_time: string; room: string | null;
@@ -189,9 +190,9 @@ export default function TimetableClient({
                     <span className="text-slate-400 text-xs">{slot.teacher.user.full_name}</span>
                     {slot.room && <span className="text-xs text-slate-400">{slot.room}</span>}
                   </div>
-                  <button onClick={() => handleDelete(slot.id)}
-                    className="text-xs text-slate-300 hover:text-red-500 transition-colors ml-4">
-                    ✕
+                  <button onClick={() => handleDelete(slot.id)} aria-label="Remove timetable slot"
+                    className="-my-2 ml-2 p-2 rounded-lg text-slate-500 hover:text-red-600 transition-colors">
+                    <Icon name="x" />
                   </button>
                 </div>
               ))}

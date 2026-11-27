@@ -36,12 +36,12 @@ describe('SubmissionsClient — AI plagiarism detection gating', () => {
   it('shows the "Check with AI" affordance when ai_plagiarism_detection is enabled', () => {
     isModuleEnabledMock.mockImplementation((key: string) => key === 'ai_plagiarism_detection');
     render(<SubmissionsClient assignmentId="a1" maxScore={100} students={[student]} submissions={[submission]} />);
-    expect(screen.getByText('🔍 Check with AI')).toBeInTheDocument();
+    expect(screen.getByText('Check with AI')).toBeInTheDocument();
   });
 
   it('hides the AI plagiarism affordance entirely when disabled', () => {
     isModuleEnabledMock.mockReturnValue(false);
     render(<SubmissionsClient assignmentId="a1" maxScore={100} students={[student]} submissions={[submission]} />);
-    expect(screen.queryByText('🔍 Check with AI')).not.toBeInTheDocument();
+    expect(screen.queryByText('Check with AI')).not.toBeInTheDocument();
   });
 });

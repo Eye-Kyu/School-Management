@@ -7,6 +7,7 @@ import { createClient } from '@/lib/supabase/client';
 import { schoolLocalDateParts } from '@/lib/utils/schoolTime';
 import { formatTime } from '@/lib/utils/days';
 import { useModuleAccess } from '@/lib/hooks/useModuleAccess';
+import { Icon } from '@/components/ui/Icon';
 
 type ChecklistData = {
   slots: { id: string; startTime: string; endTime: string; room: string | null; className: string; subjectName: string }[];
@@ -194,7 +195,7 @@ export default function TodaysChecklist({ teacherId, timezone }: { teacherId: st
             <li key={item.id} className="flex items-center gap-2 text-sm">
               <input type="checkbox" checked={item.done} onChange={() => toggleManualItem(item.id)} aria-label={item.label} className="accent-slate-700" />
               <span className={item.done ? 'line-through text-slate-500' : 'text-slate-600'}>{item.label}</span>
-              <button type="button" onClick={() => removeManualItem(item.id)} aria-label={`Remove "${item.label}"`} className="ml-auto text-xs text-slate-300 hover:text-slate-500">✕</button>
+              <button type="button" onClick={() => removeManualItem(item.id)} aria-label={`Remove "${item.label}"`} className="ml-auto -my-1 p-1.5 rounded text-slate-500 hover:text-slate-800"><Icon name="x" className="w-3.5 h-3.5" /></button>
             </li>
           ))}
         </ul>

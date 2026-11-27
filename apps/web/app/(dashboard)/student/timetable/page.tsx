@@ -64,7 +64,7 @@ export default async function StudentTimetablePage() {
                       className={`px-3 py-3 border-r border-slate-100 last:border-r-0
                         ${d === today ? 'bg-indigo-50' : ''}`}>
                       {daySlots.length === 0 ? (
-                        <span className="text-slate-300 text-sm">—</span>
+                        <span className="text-slate-500 text-sm"><span aria-hidden="true">—</span><span className="sr-only">No lesson</span></span>
                       ) : (
                         <div className="space-y-2">
                           {daySlots.map((s: any) => (

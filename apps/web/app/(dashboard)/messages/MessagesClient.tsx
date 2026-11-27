@@ -4,6 +4,7 @@ import { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { apiFetch } from '@/lib/api';
 import UserAvatar from '@/components/UserAvatar';
+import { Icon } from '@/components/ui/Icon';
 
 type ConvUser = { id: string; full_name: string; avatar_url?: string | null };
 type Conversation = {
@@ -241,7 +242,7 @@ export default function MessagesClient({
                   </p>
                 </div>
                 {c.is_flagged && (
-                  <span className="shrink-0 text-xs bg-rose-100 text-rose-600 font-medium px-2 py-0.5 rounded-full">⚑</span>
+                  <span className="shrink-0 text-xs bg-rose-100 text-rose-700 font-medium px-2 py-0.5 rounded-full"><Icon name="flag" label="Flagged" className="w-3 h-3" /></span>
                 )}
               </Link>
             );
@@ -255,9 +256,9 @@ export default function MessagesClient({
           <div className="w-full max-w-md rounded-2xl bg-white p-6 space-y-4 shadow-xl">
             <div className="flex items-center justify-between">
               <h2 className="text-base font-semibold">New message</h2>
-              <button onClick={() => setShowCompose(false)}
-                className="text-slate-400 hover:text-slate-600 text-2xl leading-none w-8 h-8 flex items-center justify-center">
-                ×
+              <button onClick={() => setShowCompose(false)} aria-label="Close"
+                className="text-slate-500 hover:text-slate-800 w-10 h-10 -m-2 rounded-lg flex items-center justify-center">
+                <Icon name="x" className="w-5 h-5" />
               </button>
             </div>
 
@@ -392,9 +393,9 @@ export default function MessagesClient({
           <div className="w-full max-w-md rounded-2xl bg-white p-6 space-y-4 shadow-xl">
             <div className="flex items-center justify-between">
               <h2 className="text-base font-semibold">Broadcast to {classTeacherOf.name} parents</h2>
-              <button onClick={() => setShowBroadcast(false)}
-                className="text-slate-400 hover:text-slate-600 text-2xl leading-none w-8 h-8 flex items-center justify-center">
-                ×
+              <button onClick={() => setShowBroadcast(false)} aria-label="Close"
+                className="text-slate-500 hover:text-slate-800 w-10 h-10 -m-2 rounded-lg flex items-center justify-center">
+                <Icon name="x" className="w-5 h-5" />
               </button>
             </div>
 

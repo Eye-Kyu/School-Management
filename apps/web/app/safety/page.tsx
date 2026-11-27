@@ -2,6 +2,7 @@
 
 import { useState } from 'react';
 import { createClient } from '@/lib/supabase/client';
+import { Icon } from '@/components/ui/Icon';
 
 // Skip static prerendering: see (auth)/reset-password/page.tsx for rationale.
 export const dynamic = 'force-dynamic';
@@ -40,7 +41,7 @@ export default function SafetyTipPage() {
     return (
       <div className="min-h-screen bg-slate-50 flex items-center justify-center p-4">
         <div className="max-w-md w-full bg-white rounded-2xl p-8 text-center shadow-sm">
-          <div className="w-16 h-16 bg-emerald-100 rounded-full flex items-center justify-center mx-auto mb-4 text-3xl">✓</div>
+          <div className="w-16 h-16 bg-emerald-100 text-emerald-700 rounded-full flex items-center justify-center mx-auto mb-4"><Icon name="check" className="w-8 h-8" /></div>
           <h1 className="text-xl font-semibold text-slate-800">Report submitted</h1>
           <p className="text-slate-500 mt-2 text-sm">Your anonymous report has been sent to the school&apos;s designated safety staff. Thank you for speaking up.</p>
           <button onClick={() => { setDone(false); setMessage(''); setSchoolCode(''); }}
@@ -56,7 +57,7 @@ export default function SafetyTipPage() {
     <div className="min-h-screen bg-slate-50 flex items-center justify-center p-4">
       <div className="max-w-md w-full bg-white rounded-2xl p-8 shadow-sm space-y-6">
         <div>
-          <div className="w-12 h-12 bg-amber-100 rounded-xl flex items-center justify-center text-2xl mb-4">🛡</div>
+          <div className="w-12 h-12 bg-amber-100 text-amber-800 rounded-xl flex items-center justify-center mb-4"><Icon name="shield" className="w-6 h-6" /></div>
           <h1 className="text-xl font-semibold text-slate-800">Anonymous safety report</h1>
           <p className="text-sm text-slate-500 mt-1">
             Report bullying, safety concerns, or anything that worries you. Your identity is never recorded.

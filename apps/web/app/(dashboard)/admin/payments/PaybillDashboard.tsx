@@ -3,6 +3,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { apiFetch } from '@/lib/api';
 import posthog from 'posthog-js';
+import { TableScroll } from '@/components/ui/TableScroll';
+import { useEscapeKey } from '@/lib/hooks/useEscapeKey';
 
 type UnmatchedTxn = {
   id: string;
@@ -144,38 +146,40 @@ function UnmatchedQueue({
   return (
     <>
       <div className="bg-white border border-slate-200 rounded-xl overflow-hidden">
-        <table className="w-full text-sm">
-          <thead className="bg-slate-50 text-xs text-slate-500 uppercase">
-            <tr>
-              <th className="px-4 py-2 text-left font-medium">M-Pesa receipt</th>
-              <th className="px-4 py-2 text-left font-medium">Phone</th>
-              <th className="px-4 py-2 text-left font-medium">Bill ref (account no)</th>
-              <th className="px-4 py-2 text-right font-medium">Amount</th>
-              <th className="px-4 py-2 text-left font-medium">Notes</th>
-              <th className="px-4 py-2 text-right font-medium">Date</th>
-              <th className="px-4 py-2 text-center font-medium">Action</th>
-            </tr>
-          </thead>
-          <tbody>
-            {rows.map((r, i) => (
-              <tr key={r.id} className={`border-t border-slate-100 ${i % 2 ? 'bg-slate-50/40' : ''}`}>
-                <td className="px-4 py-2.5 font-mono text-xs">{r.mpesa_receipt_number}</td>
-                <td className="px-4 py-2.5 text-slate-600">{r.msisdn}</td>
-                <td className="px-4 py-2.5 text-slate-600">{r.bill_reference_number}</td>
-                <td className="px-4 py-2.5 text-right font-semibold text-slate-800">{fmt(r.amount, r.currency)}</td>
-                <td className="px-4 py-2.5 text-xs text-slate-500 max-w-xs">{r.reconciliation_notes ?? '—'}</td>
-                <td className="px-4 py-2.5 text-right text-xs text-slate-400">
-                  {new Date(r.created_at).toLocaleString('en-KE', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', hour12: true })}
-                </td>
-                <td className="px-4 py-2.5 text-center">
-                  <button onClick={() => setMatching(r)} className="text-xs px-2 py-1 rounded border border-slate-300 hover:bg-slate-50">
-                    Match to student
-                  </button>
-                </td>
+        <TableScroll label="Paybill payments">
+          <table className="w-full text-sm">
+            <thead className="bg-slate-50 text-xs text-slate-500 uppercase">
+              <tr>
+                <th className="px-4 py-2 text-left font-medium">M-Pesa receipt</th>
+                <th className="px-4 py-2 text-left font-medium">Phone</th>
+                <th className="px-4 py-2 text-left font-medium">Bill ref (account no)</th>
+                <th className="px-4 py-2 text-right font-medium">Amount</th>
+                <th className="px-4 py-2 text-left font-medium">Notes</th>
+                <th className="px-4 py-2 text-right font-medium">Date</th>
+                <th className="px-4 py-2 text-center font-medium">Action</th>
               </tr>
-            ))}
-          </tbody>
-        </table>
+            </thead>
+            <tbody>
+              {rows.map((r, i) => (
+                <tr key={r.id} className={`border-t border-slate-100 ${i % 2 ? 'bg-slate-50/40' : ''}`}>
+                  <td className="px-4 py-2.5 font-mono text-xs">{r.mpesa_receipt_number}</td>
+                  <td className="px-4 py-2.5 text-slate-600">{r.msisdn}</td>
+                  <td className="px-4 py-2.5 text-slate-600">{r.bill_reference_number}</td>
+                  <td className="px-4 py-2.5 text-right font-semibold text-slate-800">{fmt(r.amount, r.currency)}</td>
+                  <td className="px-4 py-2.5 text-xs text-slate-500 max-w-xs">{r.reconciliation_notes ?? '—'}</td>
+                  <td className="px-4 py-2.5 text-right text-xs text-slate-400">
+                    {new Date(r.created_at).toLocaleString('en-KE', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', hour12: true })}
+                  </td>
+                  <td className="px-4 py-2.5 text-center">
+                    <button onClick={() => setMatching(r)} className="text-xs px-2 py-1 rounded border border-slate-300 hover:bg-slate-50">
+                      Match to student
+                    </button>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </TableScroll>
       </div>
 
       {matching && (
@@ -354,6 +358,7 @@ function MatchModal({
 
 function OverpaymentQueue({ rows, onChanged }: { rows: OverpaymentTxn[]; onChanged: () => Promise<void> }) {
   const [resolving, setResolving] = useState<OverpaymentTxn | null>(null);
+  useEscapeKey(resolving !== null, () => setResolving(null));
   const [resolution, setResolution] = useState('');
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
@@ -408,46 +413,48 @@ function OverpaymentQueue({ rows, onChanged }: { rows: OverpaymentTxn[]; onChang
   return (
     <>
       <div className="bg-white border border-slate-200 rounded-xl overflow-hidden">
-        <table className="w-full text-sm">
-          <thead className="bg-slate-50 text-xs text-slate-500 uppercase">
-            <tr>
-              <th className="px-4 py-2 text-left font-medium">M-Pesa receipt</th>
-              <th className="px-4 py-2 text-left font-medium">Student</th>
-              <th className="px-4 py-2 text-right font-medium">Amount</th>
-              <th className="px-4 py-2 text-left font-medium">Notes</th>
-              <th className="px-4 py-2 text-right font-medium">Date</th>
-              <th className="px-4 py-2 text-center font-medium">Action</th>
-            </tr>
-          </thead>
-          <tbody>
-            {rows.map((r, i) => {
-              const resolved = r.reconciliation_notes?.includes(' — Resolved:') ?? false;
-              return (
-                <tr key={r.id} className={`border-t border-slate-100 ${i % 2 ? 'bg-slate-50/40' : ''}`}>
-                  <td className="px-4 py-2.5 font-mono text-xs">{r.mpesa_receipt_number}</td>
-                  <td className="px-4 py-2.5">
-                    <p className="font-medium text-slate-800">{r.matched_student?.user.full_name ?? '—'}</p>
-                    <p className="text-xs text-slate-400">{r.matched_student?.admission_no}</p>
-                  </td>
-                  <td className="px-4 py-2.5 text-right font-semibold text-slate-800">{fmt(r.amount, r.currency)}</td>
-                  <td className="px-4 py-2.5 text-xs text-slate-500 max-w-xs">{r.reconciliation_notes ?? '—'}</td>
-                  <td className="px-4 py-2.5 text-right text-xs text-slate-400">
-                    {new Date(r.created_at).toLocaleString('en-KE', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', hour12: true })}
-                  </td>
-                  <td className="px-4 py-2.5 text-center">
-                    {resolved ? (
-                      <span className="text-xs text-emerald-600 font-medium">Resolved</span>
-                    ) : (
-                      <button onClick={() => openResolve(r)} className="text-xs px-2 py-1 rounded border border-slate-300 hover:bg-slate-50">
-                        Record resolution
-                      </button>
-                    )}
-                  </td>
-                </tr>
-              );
-            })}
-          </tbody>
-        </table>
+        <TableScroll label="Paybill payments">
+          <table className="w-full text-sm">
+            <thead className="bg-slate-50 text-xs text-slate-500 uppercase">
+              <tr>
+                <th className="px-4 py-2 text-left font-medium">M-Pesa receipt</th>
+                <th className="px-4 py-2 text-left font-medium">Student</th>
+                <th className="px-4 py-2 text-right font-medium">Amount</th>
+                <th className="px-4 py-2 text-left font-medium">Notes</th>
+                <th className="px-4 py-2 text-right font-medium">Date</th>
+                <th className="px-4 py-2 text-center font-medium">Action</th>
+              </tr>
+            </thead>
+            <tbody>
+              {rows.map((r, i) => {
+                const resolved = r.reconciliation_notes?.includes(' — Resolved:') ?? false;
+                return (
+                  <tr key={r.id} className={`border-t border-slate-100 ${i % 2 ? 'bg-slate-50/40' : ''}`}>
+                    <td className="px-4 py-2.5 font-mono text-xs">{r.mpesa_receipt_number}</td>
+                    <td className="px-4 py-2.5">
+                      <p className="font-medium text-slate-800">{r.matched_student?.user.full_name ?? '—'}</p>
+                      <p className="text-xs text-slate-400">{r.matched_student?.admission_no}</p>
+                    </td>
+                    <td className="px-4 py-2.5 text-right font-semibold text-slate-800">{fmt(r.amount, r.currency)}</td>
+                    <td className="px-4 py-2.5 text-xs text-slate-500 max-w-xs">{r.reconciliation_notes ?? '—'}</td>
+                    <td className="px-4 py-2.5 text-right text-xs text-slate-400">
+                      {new Date(r.created_at).toLocaleString('en-KE', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', hour12: true })}
+                    </td>
+                    <td className="px-4 py-2.5 text-center">
+                      {resolved ? (
+                        <span className="text-xs text-emerald-600 font-medium">Resolved</span>
+                      ) : (
+                        <button onClick={() => openResolve(r)} className="text-xs px-2 py-1 rounded border border-slate-300 hover:bg-slate-50">
+                          Record resolution
+                        </button>
+                      )}
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </TableScroll>
       </div>
 
       {resolving && (
@@ -571,37 +578,39 @@ function UnifiedFeed({ students }: { students: StudentOption[] }) {
         <div className="rounded-xl border border-dashed border-slate-200 bg-white p-10 text-center text-sm text-slate-400">No payments match these filters.</div>
       ) : (
         <div className="bg-white border border-slate-200 rounded-xl overflow-hidden">
-          <table className="w-full text-sm">
-            <thead className="bg-slate-50 text-xs text-slate-500 uppercase">
-              <tr>
-                <th className="px-4 py-2 text-left font-medium">Source</th>
-                <th className="px-4 py-2 text-left font-medium">Student</th>
-                <th className="px-4 py-2 text-left font-medium">Reference</th>
-                <th className="px-4 py-2 text-right font-medium">Amount</th>
-                <th className="px-4 py-2 text-center font-medium">Status</th>
-                <th className="px-4 py-2 text-right font-medium">Date</th>
-              </tr>
-            </thead>
-            <tbody>
-              {filtered.map((r, i) => (
-                <tr key={`${r.source}-${r.id}`} className={`border-t border-slate-100 ${i % 2 ? 'bg-slate-50/40' : ''}`}>
-                  <td className="px-4 py-2.5">
-                    <span className={`text-xs font-semibold px-2 py-0.5 rounded-full ${SOURCE_STYLE[r.source]}`}>{r.source}</span>
-                  </td>
-                  <td className="px-4 py-2.5">
-                    <p className="font-medium text-slate-800">{r.studentName ?? '—'}</p>
-                    <p className="text-xs text-slate-400">{r.admissionNo ?? '—'}</p>
-                  </td>
-                  <td className="px-4 py-2.5 text-xs text-slate-500 font-mono">{r.reference ?? '—'}</td>
-                  <td className="px-4 py-2.5 text-right font-semibold text-slate-800">{fmt(r.amount, r.currency)}</td>
-                  <td className="px-4 py-2.5 text-center text-xs text-slate-500">{r.status}</td>
-                  <td className="px-4 py-2.5 text-right text-xs text-slate-400">
-                    {new Date(r.createdAt).toLocaleString('en-KE', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', hour12: true })}
-                  </td>
+          <TableScroll label="Paybill payments">
+            <table className="w-full text-sm">
+              <thead className="bg-slate-50 text-xs text-slate-500 uppercase">
+                <tr>
+                  <th className="px-4 py-2 text-left font-medium">Source</th>
+                  <th className="px-4 py-2 text-left font-medium">Student</th>
+                  <th className="px-4 py-2 text-left font-medium">Reference</th>
+                  <th className="px-4 py-2 text-right font-medium">Amount</th>
+                  <th className="px-4 py-2 text-center font-medium">Status</th>
+                  <th className="px-4 py-2 text-right font-medium">Date</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
+              </thead>
+              <tbody>
+                {filtered.map((r, i) => (
+                  <tr key={`${r.source}-${r.id}`} className={`border-t border-slate-100 ${i % 2 ? 'bg-slate-50/40' : ''}`}>
+                    <td className="px-4 py-2.5">
+                      <span className={`text-xs font-semibold px-2 py-0.5 rounded-full ${SOURCE_STYLE[r.source]}`}>{r.source}</span>
+                    </td>
+                    <td className="px-4 py-2.5">
+                      <p className="font-medium text-slate-800">{r.studentName ?? '—'}</p>
+                      <p className="text-xs text-slate-400">{r.admissionNo ?? '—'}</p>
+                    </td>
+                    <td className="px-4 py-2.5 text-xs text-slate-500 font-mono">{r.reference ?? '—'}</td>
+                    <td className="px-4 py-2.5 text-right font-semibold text-slate-800">{fmt(r.amount, r.currency)}</td>
+                    <td className="px-4 py-2.5 text-center text-xs text-slate-500">{r.status}</td>
+                    <td className="px-4 py-2.5 text-right text-xs text-slate-400">
+                      {new Date(r.createdAt).toLocaleString('en-KE', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', hour12: true })}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </TableScroll>
         </div>
       )}
     </div>

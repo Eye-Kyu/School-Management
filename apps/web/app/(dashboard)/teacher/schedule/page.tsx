@@ -52,7 +52,7 @@ export default async function TeacherSchedulePage() {
               </div>
               <div className="p-3 space-y-2">
                 {daySlots.length === 0 ? (
-                  <p className="text-slate-300 text-sm py-2 text-center">Free</p>
+                  <p className="text-slate-500 text-sm py-2 text-center">Free</p>
                 ) : (
                   daySlots.map((s: any) => (
                     <div key={s.id}

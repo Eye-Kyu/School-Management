@@ -5,6 +5,7 @@ import { createClient } from '@/lib/supabase/client';
 import { apiFetch } from '@/lib/api';
 import { useMarkConversationRead } from '@/lib/hooks/useDashboardFeed';
 import UserAvatar from '@/components/UserAvatar';
+import { Icon } from '@/components/ui/Icon';
 
 type Message = {
   id: string;
@@ -128,7 +129,7 @@ export default function ThreadClient({
                 >
                   {msg.body}
                   {msg.is_flagged && (
-                    <span className="ml-2 text-xs text-rose-300" title="Flagged for review">⚑</span>
+                    <span className="ml-2"><Icon name="flag" label="Flagged for review" className="w-3 h-3" /></span>
                   )}
                 </div>
                 <p className={`text-[10px] mt-0.5 text-slate-400 ${isMine ? 'text-right' : 'text-left'}`}>

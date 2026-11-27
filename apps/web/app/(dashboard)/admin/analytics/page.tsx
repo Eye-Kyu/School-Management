@@ -3,6 +3,7 @@ import BackButton from '@/components/BackButton';
 import AnalyticsExport from './AnalyticsExport';
 import { fetchAttendanceRateInputs } from '@/lib/attendance/fetchAttendanceRateInputs';
 import { calculateAttendanceRate } from '@school-manager/types';
+import { TableScroll } from '@/components/ui/TableScroll';
 
 function StatCard({ label, value, sub, color = 'text-slate-800' }: { label: string; value: string | number; sub?: string; color?: string }) {
   return (
@@ -276,24 +277,26 @@ export default async function AdminAnalyticsPage({ searchParams }: { searchParam
               </div>
               {smsByDay.length > 0 && (
                 <div className="max-h-48 overflow-y-auto">
-                  <table className="w-full text-xs">
-                    <thead>
-                      <tr className="text-slate-400 text-left">
-                        <th className="font-medium pb-1">Date</th>
-                        <th className="font-medium pb-1 text-right">Sent</th>
-                        <th className="font-medium pb-1 text-right">Cost (KES)</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {smsByDay.map(([day, v]) => (
-                        <tr key={day} className="border-t border-slate-50">
-                          <td className="py-1 text-slate-600">{day}</td>
-                          <td className="py-1 text-right text-slate-600">{v.count}</td>
-                          <td className="py-1 text-right text-slate-600">{v.cost.toFixed(2)}</td>
+                  <TableScroll label="Analytics breakdown">
+                    <table className="w-full text-xs">
+                      <thead>
+                        <tr className="text-slate-400 text-left">
+                          <th className="font-medium pb-1">Date</th>
+                          <th className="font-medium pb-1 text-right">Sent</th>
+                          <th className="font-medium pb-1 text-right">Cost (KES)</th>
                         </tr>
-                      ))}
-                    </tbody>
-                  </table>
+                      </thead>
+                      <tbody>
+                        {smsByDay.map(([day, v]) => (
+                          <tr key={day} className="border-t border-slate-50">
+                            <td className="py-1 text-slate-600">{day}</td>
+                            <td className="py-1 text-right text-slate-600">{v.count}</td>
+                            <td className="py-1 text-right text-slate-600">{v.cost.toFixed(2)}</td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </TableScroll>
                 </div>
               )}
             </>

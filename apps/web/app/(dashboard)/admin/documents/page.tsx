@@ -10,6 +10,8 @@ import DownloadButton from '@/components/documents/DownloadButton';
 import RetagModal from '@/components/documents/RetagModal';
 import { fileSize, fileIcon, scopeLabel, type DocumentRow } from '@/components/documents/documentUtils';
 import { useConfirm, useToast } from '@/components/ui/Feedback';
+import { TableScroll } from '@/components/ui/TableScroll';
+import { Icon } from '@/components/ui/Icon';
 
 type ListResponse = { rows: DocumentRow[]; total: number; page: number; pageSize: number };
 type DownloadCount = { document_id: string; download_count: number; unique_user_count: number };
@@ -191,22 +193,24 @@ function DocumentsPageInner() {
           <div className="px-5 py-3 border-b border-slate-100">
             <h2 className="font-semibold text-slate-800 text-sm">Most-downloaded documents</h2>
           </div>
-          <table className="w-full text-sm">
-            <tbody className="divide-y divide-slate-100">
-              {docs
-                .map((d) => ({ doc: d, count: downloadCounts[d.id]?.download_count ?? 0 }))
-                .filter((r) => r.count > 0)
-                .sort((a, b) => b.count - a.count)
-                .slice(0, 10)
-                .map(({ doc, count }) => (
-                  <tr key={doc.id}>
-                    <td className="px-5 py-2 text-slate-700 truncate">{doc.title}</td>
-                    <td className="px-5 py-2 text-slate-400 text-xs">{doc.uploader?.full_name ?? ''}</td>
-                    <td className="px-5 py-2 text-right font-medium text-slate-800">{count}</td>
-                  </tr>
-                ))}
-            </tbody>
-          </table>
+          <TableScroll label="Documents">
+            <table className="w-full text-sm">
+              <tbody className="divide-y divide-slate-100">
+                {docs
+                  .map((d) => ({ doc: d, count: downloadCounts[d.id]?.download_count ?? 0 }))
+                  .filter((r) => r.count > 0)
+                  .sort((a, b) => b.count - a.count)
+                  .slice(0, 10)
+                  .map(({ doc, count }) => (
+                    <tr key={doc.id}>
+                      <td className="px-5 py-2 text-slate-700 truncate">{doc.title}</td>
+                      <td className="px-5 py-2 text-slate-400 text-xs">{doc.uploader?.full_name ?? ''}</td>
+                      <td className="px-5 py-2 text-right font-medium text-slate-800">{count}</td>
+                    </tr>
+                  ))}
+              </tbody>
+            </table>
+          </TableScroll>
         </div>
       )}
 
@@ -273,7 +277,7 @@ function DocumentsPageInner() {
                 <button onClick={() => setRetagging(d)} className="text-xs font-medium text-slate-500 hover:text-slate-800 shrink-0">
                   Change scope
                 </button>
-                <button onClick={() => deleteDoc(d.id)} className="text-slate-300 hover:text-rose-500 transition-colors text-lg leading-none shrink-0">×</button>
+                <button onClick={() => deleteDoc(d.id)} aria-label="Delete document" className="-m-1 p-2 rounded-lg text-slate-500 hover:text-rose-600 transition-colors shrink-0"><Icon name="x" /></button>
               </div>
             );
           })}

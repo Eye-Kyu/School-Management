@@ -567,3 +567,22 @@ param identically. If you need a new denial reason, add a key to its
 Consolidating any of the three above is real, worthwhile follow-up work —
 not done as part of writing this document, per this PR's own scope (docs
 only, no refactors).
+
+**Shared UI kit — `apps/web/components/ui/` (use these for new code).**
+App-local rather than `packages/ui`, because they use Next's `Link` and the
+web app's colour tokens. Existing pages are migrated incrementally, so much
+older code still hand-rolls these; don't refactor a page purely to adopt them.
+- `Feedback.tsx` — `useToast()` and promise-based `useConfirm()`, mounted in
+  the root layout. **Never use `window.alert`/`confirm`** (all 46 former
+  call sites were replaced). For a confirmation, this supersedes the
+  "match `RetagModal.tsx`" advice above; that still applies to modals that
+  hold a form.
+- `Button.tsx` (`buttonClass()` for non-button elements), `Field.tsx`
+  (label + control + hint + error wired by id; `inputClass`), `PageHeader.tsx`,
+  `EmptyState.tsx`, `TableScroll.tsx` (wrap every screen `<table>`; print
+  layouts excepted), `Icon.tsx` (inline SVG set; **no emoji/unicode glyphs
+  as icons**), `Toggle.tsx`.
+- `lib/hooks/useEscapeKey.ts` for any hand-rolled overlay.
+- Rules the kit encodes: controls use `rounded-lg`; icon-only buttons need
+  an `aria-label`; text no lighter than `slate-500` on white (`slate-300`
+  fails contrast); page titles are `text-2xl` via `PageHeader`.

@@ -1,13 +1,14 @@
 'use client';
 
 import { Suspense } from 'react';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { createClient } from '@/lib/supabase/client';
 import { apiFetch, API_BASE } from '@/lib/api';
 import { EmailLoginInput } from '@school-manager/types';
 import posthog from 'posthog-js';
 import { safeInternalPath } from '@/lib/utils/safeRedirect';
+import { Button } from '@/components/ui/Button';
 
 type Tab = 'email' | 'phone';
 
@@ -65,6 +66,10 @@ function LoginPageInner() {
   const [phone, setPhone] = useState('');
   const [otp, setOtp] = useState('');
   const [otpSent, setOtpSent] = useState(false);
+  // Move focus to the code field once the code has been sent (a response to
+  // the user's own action, not focus-grabbing on page load).
+  const otpRef = useRef<HTMLInputElement>(null);
+  useEffect(() => { if (otpSent) otpRef.current?.focus(); }, [otpSent]);
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
 
@@ -189,7 +194,7 @@ function LoginPageInner() {
       </div>
 
       {error && (
-        <p className="text-sm text-red-600 bg-red-50 border border-red-200 rounded-md px-3 py-2 mb-4">
+        <p role="alert" className="text-sm text-red-700 bg-red-50 border border-red-200 rounded-md px-3 py-2 mb-4">
           {error}
         </p>
       )}
@@ -202,10 +207,11 @@ function LoginPageInner() {
             </label>
             <input
               id="email" type="email" required value={email}
+              autoComplete="email" inputMode="email" autoCapitalize="none" spellCheck={false}
               onChange={(e) => setEmail(e.target.value)}
               placeholder="you@school.tld"
               className="mt-1 block w-full rounded-md border border-slate-300 px-3 py-2
-                         text-sm focus:border-slate-500 focus:outline-none"
+                         text-base sm:text-sm focus:border-slate-500 focus:outline-none focus:ring-2 focus:ring-slate-300"
             />
           </div>
           <div>
@@ -215,12 +221,14 @@ function LoginPageInner() {
             <div className="relative mt-1">
               <input
                 id="password" type={showPassword ? 'text' : 'password'} required value={password}
+                autoComplete="current-password"
                 onChange={(e) => setPassword(e.target.value)}
                 className="block w-full rounded-md border border-slate-300 px-3 py-2 pr-10
-                           text-sm focus:border-slate-500 focus:outline-none"
+                           text-base sm:text-sm focus:border-slate-500 focus:outline-none focus:ring-2 focus:ring-slate-300"
               />
-              <button type="button" tabIndex={-1} onClick={() => setShowPassword((v) => !v)}
-                className="absolute inset-y-0 right-0 flex items-center px-3 text-slate-400 hover:text-slate-600">
+              <button type="button" onClick={() => setShowPassword((v) => !v)}
+                aria-label={showPassword ? 'Hide password' : 'Show password'} aria-pressed={showPassword}
+                className="absolute inset-y-0 right-0 flex items-center px-3 text-slate-500 hover:text-slate-800 rounded-r-md focus-visible:outline focus-visible:outline-2 focus-visible:outline-slate-900">
                 {showPassword ? <EyeOff /> : <Eye />}
               </button>
             </div>
@@ -228,13 +236,9 @@ function LoginPageInner() {
           <a href="/reset-password" className="block text-sm text-slate-500 hover:text-slate-900">
             Forgot password?
           </a>
-          <button
-            type="submit" disabled={loading}
-            className="w-full bg-slate-900 text-white py-2 rounded-md text-sm font-medium
-                       hover:bg-slate-700 disabled:opacity-50 transition-colors"
-          >
-            {loading ? 'Signing in…' : 'Sign in'}
-          </button>
+          <Button type="submit" loading={loading} loadingText="Signing in…" className="w-full">
+            Sign in
+          </Button>
         </form>
       )}
 
@@ -246,20 +250,17 @@ function LoginPageInner() {
             </label>
             <input
               id="phone" type="tel" required value={phone}
+              autoComplete="tel" aria-describedby="phone-hint"
               onChange={(e) => setPhone(e.target.value)}
               placeholder="+254700000000"
               className="mt-1 block w-full rounded-md border border-slate-300 px-3 py-2
-                         text-sm focus:border-slate-500 focus:outline-none"
+                         text-base sm:text-sm focus:border-slate-500 focus:outline-none focus:ring-2 focus:ring-slate-300"
             />
-            <p className="mt-1 text-xs text-slate-400">E.164 format e.g. +254700000000</p>
+            <p id="phone-hint" className="mt-1 text-sm text-slate-600">Include the country code, e.g. +254700000000</p>
           </div>
-          <button
-            type="submit" disabled={loading}
-            className="w-full bg-slate-900 text-white py-2 rounded-md text-sm font-medium
-                       hover:bg-slate-700 disabled:opacity-50 transition-colors"
-          >
-            {loading ? 'Sending…' : 'Send OTP'}
-          </button>
+          <Button type="submit" loading={loading} loadingText="Sending…" className="w-full">
+            Send OTP
+          </Button>
         </form>
       )}
 
@@ -274,18 +275,15 @@ function LoginPageInner() {
             </label>
             <input
               id="otp" type="text" inputMode="numeric" maxLength={6} required value={otp}
+              autoComplete="one-time-code" pattern="[0-9]{6}" ref={otpRef}
               onChange={(e) => setOtp(e.target.value.replace(/\D/g, ''))}
               className="mt-1 block w-full rounded-md border border-slate-300 px-3 py-2
                          text-sm tracking-widest text-center focus:border-slate-500 focus:outline-none"
             />
           </div>
-          <button
-            type="submit" disabled={loading}
-            className="w-full bg-slate-900 text-white py-2 rounded-md text-sm font-medium
-                       hover:bg-slate-700 disabled:opacity-50 transition-colors"
-          >
-            {loading ? 'Verifying…' : 'Verify & sign in'}
-          </button>
+          <Button type="submit" loading={loading} loadingText="Verifying…" className="w-full">
+            Verify &amp; sign in
+          </Button>
           <button type="button" onClick={() => { setOtpSent(false); setOtp(''); }}
             className="w-full text-sm text-slate-500 hover:text-slate-900">
             ← Change number

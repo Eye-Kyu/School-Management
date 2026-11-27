@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import { useParams } from 'next/navigation';
 import BackButton from '@/components/BackButton';
 import { apiFetch } from '@/lib/api';
+import { Icon } from '@/components/ui/Icon';
 
 type GradeLevelInfo = { code: string; name: string; sequence_number: number; age_range_from: number | null; age_range_to: number | null } | null;
 
@@ -272,8 +273,8 @@ export default function CurriculumDetailPage() {
                               </button>
                             )}
                           </div>
-                          <button onClick={() => removeSubject(idx)} className="text-xs text-slate-300 hover:text-rose-500 transition-colors shrink-0">
-                            ✕
+                          <button onClick={() => removeSubject(idx)} aria-label="Remove subject" className="-m-1 p-2 rounded-lg text-slate-500 hover:text-rose-600 transition-colors shrink-0">
+                            <Icon name="x" />
                           </button>
                         </div>
                         {hasStrands && expanded && (

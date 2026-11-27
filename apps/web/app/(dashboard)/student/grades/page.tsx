@@ -1,5 +1,6 @@
 import { createClient } from '@/lib/supabase/server';
 import BackButton from '@/components/BackButton';
+import { TableScroll } from '@/components/ui/TableScroll';
 
 export default async function StudentGradesPage({
   searchParams,
@@ -155,55 +156,57 @@ export default async function StudentGradesPage({
                     </span>
                   )}
                 </div>
-                <table className="w-full text-sm">
-                  <thead className="bg-slate-50 text-slate-500 text-xs">
-                    <tr>
-                      <th className="px-5 py-2 text-left font-medium">Assessment</th>
-                      <th className="px-4 py-2 text-center font-medium">Score</th>
-                      <th className="px-4 py-2 text-center font-medium">%</th>
-                      <th className="px-5 py-2 text-left font-medium hidden sm:table-cell">Comment</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {group.rows.map((row) => {
-                      const score = row.grade?.score;
-                      const pct = typeof score === 'number' ? ((score / row.max_marks) * 100).toFixed(1) : null;
-                      const color = pct === null ? 'text-slate-500'
-                        : parseFloat(pct) >= 70 ? 'text-emerald-700 font-semibold'
-                        : parseFloat(pct) >= 50 ? 'text-amber-600 font-semibold'
-                        : 'text-rose-600 font-semibold';
-                      const sourceHref =
-                        row.source_type === 'HOMEWORK' ? '/student/homework'
-                        : row.source_type === 'QUIZ' && row.source_id ? `/student/quizzes/${row.source_id}`
-                        : null;
-                      return (
-                        <tr key={row.id} className="border-t border-slate-100">
-                          <td className="px-5 py-2.5 text-slate-800">
-                            {row.name}
-                            {row.source_type !== 'DIRECT' && (
-                              sourceHref ? (
-                                <a href={sourceHref} className="ml-2 inline-block text-xs font-medium text-violet-700 bg-violet-50 border border-violet-200 rounded-full px-2 py-0.5 align-middle hover:bg-violet-100">
-                                  {row.source_type === 'HOMEWORK' ? 'Homework' : 'Quiz'}{row.sourceLabel ? `: ${row.sourceLabel}` : ''}
-                                </a>
-                              ) : (
-                                <span className="ml-2 inline-block text-xs font-medium text-violet-700 bg-violet-50 border border-violet-200 rounded-full px-2 py-0.5 align-middle">
-                                  {row.source_type === 'HOMEWORK' ? 'Homework' : 'Quiz'}{row.sourceLabel ? `: ${row.sourceLabel}` : ''}
-                                </span>
-                              )
-                            )}
-                          </td>
-                          <td className="px-4 py-2.5 text-center">
-                            {typeof score === 'number' ? `${score} / ${row.max_marks}` : '—'}
-                          </td>
-                          <td className={`px-4 py-2.5 text-center ${color}`}>{pct ? `${pct}%` : '—'}</td>
-                          <td className="px-5 py-2.5 text-slate-500 text-xs hidden sm:table-cell">
-                            {row.grade?.comment ?? ''}
-                          </td>
-                        </tr>
-                      );
-                    })}
-                  </tbody>
-                </table>
+                <TableScroll label="Grades">
+                  <table className="w-full text-sm">
+                    <thead className="bg-slate-50 text-slate-500 text-xs">
+                      <tr>
+                        <th className="px-5 py-2 text-left font-medium">Assessment</th>
+                        <th className="px-4 py-2 text-center font-medium">Score</th>
+                        <th className="px-4 py-2 text-center font-medium">%</th>
+                        <th className="px-5 py-2 text-left font-medium hidden sm:table-cell">Comment</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {group.rows.map((row) => {
+                        const score = row.grade?.score;
+                        const pct = typeof score === 'number' ? ((score / row.max_marks) * 100).toFixed(1) : null;
+                        const color = pct === null ? 'text-slate-500'
+                          : parseFloat(pct) >= 70 ? 'text-emerald-700 font-semibold'
+                          : parseFloat(pct) >= 50 ? 'text-amber-600 font-semibold'
+                          : 'text-rose-600 font-semibold';
+                        const sourceHref =
+                          row.source_type === 'HOMEWORK' ? '/student/homework'
+                          : row.source_type === 'QUIZ' && row.source_id ? `/student/quizzes/${row.source_id}`
+                          : null;
+                        return (
+                          <tr key={row.id} className="border-t border-slate-100">
+                            <td className="px-5 py-2.5 text-slate-800">
+                              {row.name}
+                              {row.source_type !== 'DIRECT' && (
+                                sourceHref ? (
+                                  <a href={sourceHref} className="ml-2 inline-block text-xs font-medium text-violet-700 bg-violet-50 border border-violet-200 rounded-full px-2 py-0.5 align-middle hover:bg-violet-100">
+                                    {row.source_type === 'HOMEWORK' ? 'Homework' : 'Quiz'}{row.sourceLabel ? `: ${row.sourceLabel}` : ''}
+                                  </a>
+                                ) : (
+                                  <span className="ml-2 inline-block text-xs font-medium text-violet-700 bg-violet-50 border border-violet-200 rounded-full px-2 py-0.5 align-middle">
+                                    {row.source_type === 'HOMEWORK' ? 'Homework' : 'Quiz'}{row.sourceLabel ? `: ${row.sourceLabel}` : ''}
+                                  </span>
+                                )
+                              )}
+                            </td>
+                            <td className="px-4 py-2.5 text-center">
+                              {typeof score === 'number' ? `${score} / ${row.max_marks}` : '—'}
+                            </td>
+                            <td className={`px-4 py-2.5 text-center ${color}`}>{pct ? `${pct}%` : '—'}</td>
+                            <td className="px-5 py-2.5 text-slate-500 text-xs hidden sm:table-cell">
+                              {row.grade?.comment ?? ''}
+                            </td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </TableScroll>
               </div>
             );
           })}

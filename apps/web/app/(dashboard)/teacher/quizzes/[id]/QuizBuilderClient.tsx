@@ -5,6 +5,8 @@ import { createClient } from '@/lib/supabase/client';
 import { getCurrentUserRow } from '@/lib/supabase/currentUser';
 import { useModuleAccess } from '@/lib/hooks/useModuleAccess';
 import AiQuizGenerator from './AiQuizGenerator';
+import { TableScroll } from '@/components/ui/TableScroll';
+import { Icon } from '@/components/ui/Icon';
 
 type Option = { id: string; text: string };
 type Question = {
@@ -247,13 +249,13 @@ export default function QuizBuilderClient({
                   </span>
                 </div>
               </div>
-              <button onClick={() => deleteQuestion(q.id)} className="text-slate-300 hover:text-rose-500 transition-colors text-lg leading-none shrink-0">×</button>
+              <button onClick={() => deleteQuestion(q.id)} aria-label="Delete question" className="-m-1 p-2 rounded-lg text-slate-500 hover:text-rose-600 transition-colors shrink-0"><Icon name="x" /></button>
             </div>
             {q.kind === 'MCQ' && q.options && (
               <div className="ml-8 space-y-1">
                 {(q.options as Option[]).map((o) => (
                   <div key={o.id} className={`text-sm px-3 py-1.5 rounded-lg ${o.id === q.correct_option_id ? 'bg-emerald-50 text-emerald-700 font-medium' : 'text-slate-600'}`}>
-                    {o.id === q.correct_option_id && '✓ '}{o.text}
+                    {o.id === q.correct_option_id && <Icon name="check" label="Correct answer" className="w-3.5 h-3.5 mr-1" />}{o.text}
                   </div>
                 ))}
               </div>
@@ -343,70 +345,72 @@ export default function QuizBuilderClient({
         <div className="space-y-2">
           <h2 className="text-sm font-semibold text-slate-600">Results ({attempts.length})</h2>
           <div className="bg-white border border-slate-200 rounded-xl overflow-hidden">
-            <table className="w-full text-sm">
-              <thead className="bg-slate-50 text-xs text-slate-500 uppercase">
-                <tr>
-                  <th className="px-4 py-2 text-left font-medium">Student</th>
-                  <th className="px-4 py-2 text-center font-medium">Score</th>
-                  <th className="px-4 py-2 text-center font-medium">%</th>
-                  <th className="px-4 py-2 text-center font-medium">Tab switches</th>
-                  <th className="px-4 py-2 text-right font-medium">Submitted</th>
-                  <th className="px-4 py-2 text-right font-medium">Actions</th>
-                </tr>
-              </thead>
-              <tbody>
-                {attempts.map((a) => {
-                  const pct = a.score != null && a.max_score ? ((a.score / a.max_score) * 100).toFixed(1) : null;
-                  return (
-                    <Fragment key={a.id}>
-                      <tr className="border-t border-slate-100">
-                        <td className="px-4 py-2.5">{(a.student as any)?.user?.full_name ?? '—'}</td>
-                        <td className="px-4 py-2.5 text-center">{a.score ?? '—'} / {a.max_score ?? '—'}</td>
-                        <td className={`px-4 py-2.5 text-center font-medium ${pct ? parseFloat(pct) >= 70 ? 'text-emerald-600' : parseFloat(pct) >= 50 ? 'text-amber-600' : 'text-rose-600' : ''}`}>
-                          {pct ? `${pct}%` : '—'}
-                        </td>
-                        <td className={`px-4 py-2.5 text-center ${a.tab_blur_count > 2 ? 'text-amber-600 font-medium' : 'text-slate-400'}`}>
-                          {a.tab_blur_count}
-                        </td>
-                        <td className="px-4 py-2.5 text-right text-slate-400 text-xs">
-                          {new Date(a.submitted_at).toLocaleString('en-KE', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', hour12: true })}
-                        </td>
-                        <td className="px-4 py-2.5 text-right">
-                          <button onClick={() => setResetOpen(resetOpen === a.id ? null : a.id)}
-                            className="text-xs text-rose-500 hover:text-rose-700 underline">
-                            Reset
-                          </button>
-                        </td>
-                      </tr>
-                      {resetOpen === a.id && (
-                        <tr className="border-t border-slate-100 bg-rose-50/40">
-                          <td colSpan={6} className="px-4 py-3 space-y-2">
-                            <p className="text-xs text-slate-500">
-                              This permanently deletes {(a.student as any)?.user?.full_name ?? 'this student'}'s attempt so they can retake the quiz before the deadline. This cannot be undone.
-                            </p>
-                            <textarea rows={2} placeholder="Reason for reset (required, min 10 characters)…"
-                              value={resetReason[a.id] ?? ''}
-                              onChange={(e) => setResetReason((p) => ({ ...p, [a.id]: e.target.value }))}
-                              className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm resize-none" />
-                            {resetError[a.id] && <p className="text-xs text-rose-600">{resetError[a.id]}</p>}
-                            <div className="flex justify-end gap-2">
-                              <button onClick={() => setResetOpen(null)}
-                                className="px-3 py-1.5 rounded-lg text-sm text-slate-500 hover:bg-slate-100">
-                                Cancel
-                              </button>
-                              <button onClick={() => resetAttempt(a)} disabled={resetting[a.id]}
-                                className="px-3 py-1.5 rounded-lg bg-rose-600 text-white text-sm font-medium hover:bg-rose-500 disabled:opacity-50">
-                                {resetting[a.id] ? 'Resetting…' : 'Confirm reset'}
-                              </button>
-                            </div>
+            <TableScroll label="Quiz results">
+              <table className="w-full text-sm">
+                <thead className="bg-slate-50 text-xs text-slate-500 uppercase">
+                  <tr>
+                    <th className="px-4 py-2 text-left font-medium">Student</th>
+                    <th className="px-4 py-2 text-center font-medium">Score</th>
+                    <th className="px-4 py-2 text-center font-medium">%</th>
+                    <th className="px-4 py-2 text-center font-medium">Tab switches</th>
+                    <th className="px-4 py-2 text-right font-medium">Submitted</th>
+                    <th className="px-4 py-2 text-right font-medium">Actions</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {attempts.map((a) => {
+                    const pct = a.score != null && a.max_score ? ((a.score / a.max_score) * 100).toFixed(1) : null;
+                    return (
+                      <Fragment key={a.id}>
+                        <tr className="border-t border-slate-100">
+                          <td className="px-4 py-2.5">{(a.student as any)?.user?.full_name ?? '—'}</td>
+                          <td className="px-4 py-2.5 text-center">{a.score ?? '—'} / {a.max_score ?? '—'}</td>
+                          <td className={`px-4 py-2.5 text-center font-medium ${pct ? parseFloat(pct) >= 70 ? 'text-emerald-600' : parseFloat(pct) >= 50 ? 'text-amber-600' : 'text-rose-600' : ''}`}>
+                            {pct ? `${pct}%` : '—'}
+                          </td>
+                          <td className={`px-4 py-2.5 text-center ${a.tab_blur_count > 2 ? 'text-amber-600 font-medium' : 'text-slate-400'}`}>
+                            {a.tab_blur_count}
+                          </td>
+                          <td className="px-4 py-2.5 text-right text-slate-400 text-xs">
+                            {new Date(a.submitted_at).toLocaleString('en-KE', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', hour12: true })}
+                          </td>
+                          <td className="px-4 py-2.5 text-right">
+                            <button onClick={() => setResetOpen(resetOpen === a.id ? null : a.id)}
+                              className="text-xs text-rose-500 hover:text-rose-700 underline">
+                              Reset
+                            </button>
                           </td>
                         </tr>
-                      )}
-                    </Fragment>
-                  );
-                })}
-              </tbody>
-            </table>
+                        {resetOpen === a.id && (
+                          <tr className="border-t border-slate-100 bg-rose-50/40">
+                            <td colSpan={6} className="px-4 py-3 space-y-2">
+                              <p className="text-xs text-slate-500">
+                                This permanently deletes {(a.student as any)?.user?.full_name ?? 'this student'}'s attempt so they can retake the quiz before the deadline. This cannot be undone.
+                              </p>
+                              <textarea rows={2} placeholder="Reason for reset (required, min 10 characters)…"
+                                value={resetReason[a.id] ?? ''}
+                                onChange={(e) => setResetReason((p) => ({ ...p, [a.id]: e.target.value }))}
+                                className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm resize-none" />
+                              {resetError[a.id] && <p className="text-xs text-rose-600">{resetError[a.id]}</p>}
+                              <div className="flex justify-end gap-2">
+                                <button onClick={() => setResetOpen(null)}
+                                  className="px-3 py-1.5 rounded-lg text-sm text-slate-500 hover:bg-slate-100">
+                                  Cancel
+                                </button>
+                                <button onClick={() => resetAttempt(a)} disabled={resetting[a.id]}
+                                  className="px-3 py-1.5 rounded-lg bg-rose-600 text-white text-sm font-medium hover:bg-rose-500 disabled:opacity-50">
+                                  {resetting[a.id] ? 'Resetting…' : 'Confirm reset'}
+                                </button>
+                              </div>
+                            </td>
+                          </tr>
+                        )}
+                      </Fragment>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </TableScroll>
           </div>
         </div>
       )}

@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { apiFetch } from '@/lib/api';
 import { useConfirm, useToast } from '@/components/ui/Feedback';
+import { Icon } from '@/components/ui/Icon';
 
 type Announcement = {
   id: string;
@@ -231,9 +232,10 @@ export default function AnnouncementsClient({
                 </div>
                 <button
                   onClick={() => handleDelete(a.id)}
-                  className="text-xs text-slate-300 hover:text-red-500 transition-colors shrink-0 mt-0.5"
+                  aria-label="Delete announcement"
+                  className="-m-2 p-2 rounded-lg text-slate-500 hover:text-red-600 transition-colors shrink-0"
                 >
-                  ✕
+                  <Icon name="x" />
                 </button>
               </div>
             </div>

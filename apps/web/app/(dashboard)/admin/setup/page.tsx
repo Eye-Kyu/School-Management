@@ -2,10 +2,11 @@ import { createClient } from '@/lib/supabase/server';
 import BackButton from '@/components/BackButton';
 import Link from 'next/link';
 import { fetchSetupSteps } from '@/lib/setup/fetchSetupSteps';
+import { Icon } from '@/components/ui/Icon';
 
 function Check({ done }: { done: boolean }) {
   return done
-    ? <span className="w-6 h-6 rounded-full bg-emerald-500 text-white flex items-center justify-center text-sm shrink-0">✓</span>
+    ? <span className="w-6 h-6 rounded-full bg-emerald-500 text-white flex items-center justify-center shrink-0"><Icon name="check" label="Done" className="w-4 h-4" /></span>
     : <span className="w-6 h-6 rounded-full border-2 border-slate-300 flex items-center justify-center shrink-0" />;
 }
 

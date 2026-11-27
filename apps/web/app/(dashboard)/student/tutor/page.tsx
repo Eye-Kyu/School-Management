@@ -163,7 +163,7 @@ export default function AiTutorPage() {
         </button>
       </form>
 
-      <p className="text-center text-xs text-slate-300 pb-1">
+      <p className="text-center text-xs text-slate-500 pb-1">
         Powered by Claude · Answers limited to school curriculum
       </p>
     </div>

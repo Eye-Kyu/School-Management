@@ -17,6 +17,8 @@ import {
 } from '@/lib/privilegedAccess';
 import StatCard from '../../../StatCard';
 import { useConfirm } from '@/components/ui/Feedback';
+import { TableScroll } from '@/components/ui/TableScroll';
+import { Icon } from '@/components/ui/Icon';
 
 type SchoolStatus = 'ACTIVE' | 'INACTIVE' | 'SUSPENDED' | 'ARCHIVED';
 
@@ -954,7 +956,7 @@ export default function SchoolDetailPage() {
       {err && <p className="text-sm text-red-600 bg-red-50 rounded-lg px-3 py-2">{err}</p>}
       {warnings.length > 0 && (
         <div className="text-sm text-amber-700 bg-amber-50 rounded-lg px-3 py-2 space-y-1">
-          {warnings.map((w) => <p key={w}>⚠ {w}</p>)}
+          {warnings.map((w) => <p key={w} className="flex gap-1.5"><Icon name="alert" className="w-4 h-4 mt-0.5" />{w}</p>)}
         </div>
       )}
 
@@ -1007,24 +1009,26 @@ export default function SchoolDetailPage() {
                 </div>
                 {Object.keys(overview.academic.studentsPerGrade).length > 0 && (
                   <div className="bg-white border border-slate-200 rounded-xl overflow-hidden">
-                    <table className="w-full text-sm">
-                      <thead className="bg-slate-50 border-b border-slate-200">
-                        <tr>
-                          <th className="text-left px-4 py-2 font-medium text-slate-500 text-xs">Grade</th>
-                          <th className="text-right px-4 py-2 font-medium text-slate-500 text-xs">Students</th>
-                        </tr>
-                      </thead>
-                      <tbody className="divide-y divide-slate-100">
-                        {Object.entries(overview.academic.studentsPerGrade)
-                          .sort(([a], [b]) => Number(a) - Number(b))
-                          .map(([grade, count]) => (
-                            <tr key={grade}>
-                              <td className="px-4 py-2 text-slate-700">Grade {grade}</td>
-                              <td className="px-4 py-2 text-right text-slate-800 font-medium">{count}</td>
-                            </tr>
-                          ))}
-                      </tbody>
-                    </table>
+                    <TableScroll label="School modules">
+                      <table className="w-full text-sm">
+                        <thead className="bg-slate-50 border-b border-slate-200">
+                          <tr>
+                            <th className="text-left px-4 py-2 font-medium text-slate-500 text-xs">Grade</th>
+                            <th className="text-right px-4 py-2 font-medium text-slate-500 text-xs">Students</th>
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y divide-slate-100">
+                          {Object.entries(overview.academic.studentsPerGrade)
+                            .sort(([a], [b]) => Number(a) - Number(b))
+                            .map(([grade, count]) => (
+                              <tr key={grade}>
+                                <td className="px-4 py-2 text-slate-700">Grade {grade}</td>
+                                <td className="px-4 py-2 text-right text-slate-800 font-medium">{count}</td>
+                              </tr>
+                            ))}
+                        </tbody>
+                      </table>
+                    </TableScroll>
                   </div>
                 )}
               </section>

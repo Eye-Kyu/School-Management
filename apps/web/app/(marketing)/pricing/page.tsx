@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { Icon } from '@/components/ui/Icon';
 
 const PLANS = [
   {
@@ -103,7 +104,7 @@ export default function PricingPage() {
             <ul className="space-y-2 flex-1 mb-6">
               {plan.features.map((f) => (
                 <li key={f} className="flex items-start gap-2 text-sm text-slate-700">
-                  <span className="text-emerald-500 shrink-0 mt-0.5">✓</span>
+                  <Icon name="check" className="w-4 h-4 text-emerald-600 mt-0.5" />
                   {f}
                 </li>
               ))}

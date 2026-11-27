@@ -26,6 +26,7 @@ import {
   useRef,
   useState,
 } from 'react';
+import { Icon } from './Icon';
 
 type ToastTone = 'success' | 'error' | 'info';
 type ToastItem = { id: number; tone: ToastTone; message: string };
@@ -142,10 +143,10 @@ export function FeedbackProvider({ children }: { children: React.ReactNode }) {
             <button
               type="button"
               onClick={() => dismiss(t.id)}
-              className="-mr-1 -my-0.5 shrink-0 rounded px-1 text-slate-500 hover:text-slate-800"
+              className="-mr-2 -my-1.5 shrink-0 rounded p-1.5 text-slate-500 hover:text-slate-800"
               aria-label="Dismiss"
             >
-              ×
+              <Icon name="x" className="w-3.5 h-3.5" />
             </button>
           </div>
         ))}

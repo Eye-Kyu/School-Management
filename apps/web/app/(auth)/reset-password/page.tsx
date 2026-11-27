@@ -2,6 +2,7 @@
 
 import { useState } from 'react';
 import { createClient } from '@/lib/supabase/client';
+import { Icon } from '@/components/ui/Icon';
 
 // Skip static prerendering: this page creates a Supabase client at render
 // time, which requires NEXT_PUBLIC_SUPABASE_URL/ANON_KEY to be present.
@@ -40,7 +41,7 @@ export default function ResetPasswordPage() {
   if (sent) {
     return (
       <div className="bg-white p-8 rounded-xl shadow-sm border border-slate-200 text-center space-y-3">
-        <div className="text-4xl">📬</div>
+        <div className="flex justify-center text-slate-700"><Icon name="mail" className="w-10 h-10" /></div>
         <h1 className="text-xl font-semibold">Check your email</h1>
         <p className="text-sm text-slate-500">
           We sent a reset link to <strong>{email}</strong>. Click the link in the email to
@@ -61,7 +62,7 @@ export default function ResetPasswordPage() {
       </p>
 
       {error && (
-        <p className="text-sm text-red-600 bg-red-50 border border-red-200 rounded-md px-3 py-2 mb-4">
+        <p role="alert" className="text-sm text-red-700 bg-red-50 border border-red-200 rounded-md px-3 py-2 mb-4">
           {error}
         </p>
       )}
@@ -73,10 +74,11 @@ export default function ResetPasswordPage() {
           </label>
           <input
             id="email" type="email" required value={email}
+            autoComplete="email" inputMode="email" autoCapitalize="none" spellCheck={false}
             onChange={(e) => setEmail(e.target.value)}
             placeholder="you@school.tld"
             className="mt-1 block w-full rounded-md border border-slate-300 px-3 py-2
-                       text-sm focus:border-slate-500 focus:outline-none"
+                       text-base sm:text-sm focus:border-slate-500 focus:outline-none focus:ring-2 focus:ring-slate-300"
           />
         </div>
         <button

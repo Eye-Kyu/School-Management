@@ -414,7 +414,7 @@ export default function ProfileClient({
                     </button>
                   </>
                 ) : (
-                  <span className="text-xs text-slate-300 ml-1" title="SMS coming later for this notification type">SMS soon</span>
+                  <span className="text-xs text-slate-500 ml-1" title="SMS coming later for this notification type">SMS soon</span>
                 )}
               </div>
             </div>

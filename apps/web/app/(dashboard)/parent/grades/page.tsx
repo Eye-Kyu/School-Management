@@ -3,6 +3,7 @@ import { createClient } from '@/lib/supabase/server';
 import BackButton from '@/components/BackButton';
 import { pickActiveChild } from '@/lib/parent/activeChild';
 import { getSavedChildId } from '@/lib/parent/getActiveChildId';
+import { TableScroll } from '@/components/ui/TableScroll';
 
 export default async function ParentGradesPage({
   searchParams,
@@ -176,57 +177,59 @@ export default async function ParentGradesPage({
                         <span className={`text-sm font-bold ${pctColor}`}>{pct}% overall</span>
                       )}
                     </div>
-                    <table className="w-full text-sm">
-                      <thead className="bg-slate-50">
-                        <tr>
-                          <th className="text-left px-5 py-2 font-medium text-slate-500 text-xs">Assessment</th>
-                          <th className="text-left px-5 py-2 font-medium text-slate-500 text-xs">Date</th>
-                          <th className="text-right px-5 py-2 font-medium text-slate-500 text-xs">Marks</th>
-                          <th className="text-right px-5 py-2 font-medium text-slate-500 text-xs">Out of</th>
-                          <th className="text-right px-5 py-2 font-medium text-slate-500 text-xs">%</th>
-                        </tr>
-                      </thead>
-                      <tbody className="divide-y divide-slate-100">
-                        {group.rows.map((row: any) => {
-                          const a = row.assessment;
-                          const m = row.marks_obtained;
-                          const p = m != null ? Math.round((Number(m) / a.max_marks) * 100) : null;
-                          const pc =
-                            p == null ? 'text-slate-400'
-                            : p >= 75 ? 'text-emerald-600'
-                            : p >= 50 ? 'text-amber-600'
-                            : 'text-rose-600';
-                          return (
-                            <tr key={row.id} className="hover:bg-slate-50">
-                              <td className="px-5 py-2.5 font-medium text-slate-700">
-                                {a.name}
-                                {a.source_type !== 'DIRECT' && (
-                                  a.source_type === 'HOMEWORK' ? (
-                                    <Link href="/parent/homework" className="ml-2 inline-block text-xs font-medium text-violet-700 bg-violet-50 border border-violet-200 rounded-full px-2 py-0.5 align-middle hover:bg-violet-100">
-                                      Homework{row.sourceLabel ? `: ${row.sourceLabel}` : ''}
-                                    </Link>
-                                  ) : (
-                                    <span className="ml-2 inline-block text-xs font-medium text-violet-700 bg-violet-50 border border-violet-200 rounded-full px-2 py-0.5 align-middle">
-                                      Quiz{row.sourceLabel ? `: ${row.sourceLabel}` : ''}
-                                    </span>
-                                  )
-                                )}
-                              </td>
-                              <td className="px-5 py-2.5 text-slate-500">
-                                {a.assessment_date ? new Date(a.assessment_date).toLocaleDateString() : '—'}
-                              </td>
-                              <td className="px-5 py-2.5 text-right font-semibold text-slate-800">
-                                {m != null ? Number(m) : '—'}
-                              </td>
-                              <td className="px-5 py-2.5 text-right text-slate-500">{a.max_marks}</td>
-                              <td className={`px-5 py-2.5 text-right font-semibold ${pc}`}>
-                                {p != null ? `${p}%` : '—'}
-                              </td>
-                            </tr>
-                          );
-                        })}
-                      </tbody>
-                    </table>
+                    <TableScroll label="Grades">
+                      <table className="w-full text-sm">
+                        <thead className="bg-slate-50">
+                          <tr>
+                            <th className="text-left px-5 py-2 font-medium text-slate-500 text-xs">Assessment</th>
+                            <th className="text-left px-5 py-2 font-medium text-slate-500 text-xs">Date</th>
+                            <th className="text-right px-5 py-2 font-medium text-slate-500 text-xs">Marks</th>
+                            <th className="text-right px-5 py-2 font-medium text-slate-500 text-xs">Out of</th>
+                            <th className="text-right px-5 py-2 font-medium text-slate-500 text-xs">%</th>
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y divide-slate-100">
+                          {group.rows.map((row: any) => {
+                            const a = row.assessment;
+                            const m = row.marks_obtained;
+                            const p = m != null ? Math.round((Number(m) / a.max_marks) * 100) : null;
+                            const pc =
+                              p == null ? 'text-slate-400'
+                              : p >= 75 ? 'text-emerald-600'
+                              : p >= 50 ? 'text-amber-600'
+                              : 'text-rose-600';
+                            return (
+                              <tr key={row.id} className="hover:bg-slate-50">
+                                <td className="px-5 py-2.5 font-medium text-slate-700">
+                                  {a.name}
+                                  {a.source_type !== 'DIRECT' && (
+                                    a.source_type === 'HOMEWORK' ? (
+                                      <Link href="/parent/homework" className="ml-2 inline-block text-xs font-medium text-violet-700 bg-violet-50 border border-violet-200 rounded-full px-2 py-0.5 align-middle hover:bg-violet-100">
+                                        Homework{row.sourceLabel ? `: ${row.sourceLabel}` : ''}
+                                      </Link>
+                                    ) : (
+                                      <span className="ml-2 inline-block text-xs font-medium text-violet-700 bg-violet-50 border border-violet-200 rounded-full px-2 py-0.5 align-middle">
+                                        Quiz{row.sourceLabel ? `: ${row.sourceLabel}` : ''}
+                                      </span>
+                                    )
+                                  )}
+                                </td>
+                                <td className="px-5 py-2.5 text-slate-500">
+                                  {a.assessment_date ? new Date(a.assessment_date).toLocaleDateString() : '—'}
+                                </td>
+                                <td className="px-5 py-2.5 text-right font-semibold text-slate-800">
+                                  {m != null ? Number(m) : '—'}
+                                </td>
+                                <td className="px-5 py-2.5 text-right text-slate-500">{a.max_marks}</td>
+                                <td className={`px-5 py-2.5 text-right font-semibold ${pc}`}>
+                                  {p != null ? `${p}%` : '—'}
+                                </td>
+                              </tr>
+                            );
+                          })}
+                        </tbody>
+                      </table>
+                    </TableScroll>
                   </div>
                 );
               })}

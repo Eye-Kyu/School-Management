@@ -1,5 +1,6 @@
 import { createClient } from '@/lib/supabase/server';
 import BackButton from '@/components/BackButton';
+import { TableScroll } from '@/components/ui/TableScroll';
 
 export default async function AdminBehaviourPage({ searchParams }: { searchParams: { classId?: string } }) {
   const supabase = createClient();
@@ -56,30 +57,32 @@ export default async function AdminBehaviourPage({ searchParams }: { searchParam
         <div className="rounded-xl border border-dashed border-slate-200 bg-white p-10 text-center text-sm text-slate-400">No behaviour entries yet.</div>
       ) : (
         <div className="bg-white border border-slate-200 rounded-xl overflow-hidden">
-          <table className="w-full text-sm">
-            <thead className="bg-slate-50 text-xs text-slate-500 uppercase">
-              <tr>
-                <th className="px-4 py-2 text-left font-medium">Student</th>
-                <th className="px-4 py-2 text-left font-medium">Teacher</th>
-                <th className="px-4 py-2 text-center font-medium">Points</th>
-                <th className="px-4 py-2 text-left font-medium">Reason</th>
-                <th className="px-4 py-2 text-right font-medium">Date</th>
-              </tr>
-            </thead>
-            <tbody>
-              {filtered.map((p, i) => (
-                <tr key={p.id} className={`border-t border-slate-100 ${i % 2 ? 'bg-slate-50/40' : ''}`}>
-                  <td className="px-4 py-2.5 font-medium text-slate-800">{((p.student as any)?.user as any)?.full_name ?? '—'}</td>
-                  <td className="px-4 py-2.5 text-slate-500">{((p.teacher as any)?.user as any)?.full_name ?? '—'}</td>
-                  <td className={`px-4 py-2.5 text-center font-bold ${p.category === 'POSITIVE' ? 'text-emerald-600' : 'text-rose-600'}`}>
-                    {p.category === 'POSITIVE' ? '+' : '−'}{p.points}
-                  </td>
-                  <td className="px-4 py-2.5 text-slate-600 max-w-xs truncate">{p.reason}</td>
-                  <td className="px-4 py-2.5 text-right text-slate-400 text-xs">{p.date}</td>
+          <TableScroll label="Behaviour points">
+            <table className="w-full text-sm">
+              <thead className="bg-slate-50 text-xs text-slate-500 uppercase">
+                <tr>
+                  <th className="px-4 py-2 text-left font-medium">Student</th>
+                  <th className="px-4 py-2 text-left font-medium">Teacher</th>
+                  <th className="px-4 py-2 text-center font-medium">Points</th>
+                  <th className="px-4 py-2 text-left font-medium">Reason</th>
+                  <th className="px-4 py-2 text-right font-medium">Date</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
+              </thead>
+              <tbody>
+                {filtered.map((p, i) => (
+                  <tr key={p.id} className={`border-t border-slate-100 ${i % 2 ? 'bg-slate-50/40' : ''}`}>
+                    <td className="px-4 py-2.5 font-medium text-slate-800">{((p.student as any)?.user as any)?.full_name ?? '—'}</td>
+                    <td className="px-4 py-2.5 text-slate-500">{((p.teacher as any)?.user as any)?.full_name ?? '—'}</td>
+                    <td className={`px-4 py-2.5 text-center font-bold ${p.category === 'POSITIVE' ? 'text-emerald-600' : 'text-rose-600'}`}>
+                      {p.category === 'POSITIVE' ? '+' : '−'}{p.points}
+                    </td>
+                    <td className="px-4 py-2.5 text-slate-600 max-w-xs truncate">{p.reason}</td>
+                    <td className="px-4 py-2.5 text-right text-slate-400 text-xs">{p.date}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </TableScroll>
         </div>
       )}
     </div>

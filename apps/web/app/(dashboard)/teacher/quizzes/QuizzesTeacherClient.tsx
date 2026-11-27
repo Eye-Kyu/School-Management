@@ -6,6 +6,7 @@ import { createClient } from '@/lib/supabase/client';
 import { getCurrentUserRow } from '@/lib/supabase/currentUser';
 import { apiFetch } from '@/lib/api';
 import { useConfirm, useToast } from '@/components/ui/Feedback';
+import { useEscapeKey } from '@/lib/hooks/useEscapeKey';
 
 type Quiz = {
   id: string; title: string; is_published: boolean; time_limit_mins: number | null;
@@ -298,6 +299,7 @@ function RetrofitLinkForm({
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
   const [preview, setPreview] = useState<LinkPreview | null>(null);
+  useEscapeKey(preview !== null, () => setPreview(null));
 
   async function submit(confirmed: boolean) {
     if (!subjectId || !classId || !termId || !maxMarks) {

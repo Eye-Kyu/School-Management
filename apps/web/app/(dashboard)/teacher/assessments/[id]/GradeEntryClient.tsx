@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import { apiFetch } from '@/lib/api';
 import posthog from 'posthog-js';
+import { TableScroll } from '@/components/ui/TableScroll';
 
 type RosterStudent = {
   id: string;
@@ -111,75 +112,77 @@ export default function GradeEntryClient({
 
       {/* Grade table */}
       <div className="bg-white border border-slate-200 rounded-xl overflow-hidden shadow-sm">
-        <table className="w-full text-sm">
-          <thead className="bg-slate-50 border-b border-slate-200">
-            <tr>
-              <th className="text-left px-4 py-3 font-medium text-slate-600 text-xs">Adm No</th>
-              <th className="text-left px-4 py-3 font-medium text-slate-600 text-xs">Student</th>
-              <th className="text-left px-4 py-3 font-medium text-slate-600 text-xs w-32">
-                Marks / {maxMarks}
-              </th>
-              <th className="text-left px-4 py-3 font-medium text-slate-600 text-xs w-16">%</th>
-              <th className="text-left px-4 py-3 font-medium text-slate-600 text-xs">Comments</th>
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-slate-100">
-            {initialRoster.map((s) => {
-              const val = marks[s.id];
-              const num = val !== '' ? Number(val) : null;
-              const pct = num != null && !isNaN(num) ? Math.round((num / maxMarks) * 100) : null;
-              const pctColor =
-                pct == null ? '' : pct >= 75 ? 'text-emerald-600' : pct >= 50 ? 'text-amber-600' : 'text-rose-600';
-
-              return (
-                <tr key={s.id} className="hover:bg-slate-50">
-                  <td className="px-4 py-2.5 text-slate-500 font-mono text-xs">{s.admissionNo}</td>
-                  <td className="px-4 py-2.5 font-medium text-slate-800">{s.fullName}</td>
-                  <td className="px-4 py-2.5">
-                    {isLinked ? (
-                      <span
-                        title={`Derived from a ${sourceType === 'HOMEWORK' ? 'homework' : 'quiz'} — read-only. Update the source instead.`}
-                        className="inline-block w-24 border border-dashed border-slate-300 bg-slate-50 rounded-md px-2 py-1 text-sm text-slate-500"
-                      >
-                        {val !== '' ? val : '—'}
-                      </span>
-                    ) : (
-                      <input
-                        type="number"
-                        min={0}
-                        max={maxMarks}
-                        step="any"
-                        value={val}
-                        onChange={(e) => setMarks((prev) => ({ ...prev, [s.id]: e.target.value }))}
-                        placeholder="—"
-                        className="w-24 border border-slate-200 rounded-md px-2 py-1 text-sm focus:outline-none focus:ring-2 focus:ring-violet-400"
-                      />
-                    )}
-                  </td>
-                  <td className={`px-4 py-2.5 font-medium text-sm ${pctColor}`}>
-                    {pct != null ? `${pct}%` : '—'}
-                  </td>
-                  <td className="px-4 py-2.5">
-                    {isLinked ? (
-                      <span className="inline-block w-full text-sm text-slate-500">
-                        {comments[s.id] || '—'}
-                      </span>
-                    ) : (
-                      <input
-                        type="text"
-                        value={comments[s.id]}
-                        onChange={(e) => setComments((prev) => ({ ...prev, [s.id]: e.target.value }))}
-                        placeholder="Optional…"
-                        maxLength={300}
-                        className="w-full border border-slate-200 rounded-md px-2 py-1 text-sm focus:outline-none focus:ring-2 focus:ring-violet-400"
-                      />
-                    )}
-                  </td>
-                </tr>
-              );
-            })}
-          </tbody>
-        </table>
+        <TableScroll label="Grade entry">
+          <table className="w-full text-sm">
+            <thead className="bg-slate-50 border-b border-slate-200">
+              <tr>
+                <th className="text-left px-4 py-3 font-medium text-slate-600 text-xs">Adm No</th>
+                <th className="text-left px-4 py-3 font-medium text-slate-600 text-xs">Student</th>
+                <th className="text-left px-4 py-3 font-medium text-slate-600 text-xs w-32">
+                  Marks / {maxMarks}
+                </th>
+                <th className="text-left px-4 py-3 font-medium text-slate-600 text-xs w-16">%</th>
+                <th className="text-left px-4 py-3 font-medium text-slate-600 text-xs">Comments</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-slate-100">
+              {initialRoster.map((s) => {
+                const val = marks[s.id];
+                const num = val !== '' ? Number(val) : null;
+                const pct = num != null && !isNaN(num) ? Math.round((num / maxMarks) * 100) : null;
+                const pctColor =
+                  pct == null ? '' : pct >= 75 ? 'text-emerald-600' : pct >= 50 ? 'text-amber-600' : 'text-rose-600';
+  
+                return (
+                  <tr key={s.id} className="hover:bg-slate-50">
+                    <td className="px-4 py-2.5 text-slate-500 font-mono text-xs">{s.admissionNo}</td>
+                    <td className="px-4 py-2.5 font-medium text-slate-800">{s.fullName}</td>
+                    <td className="px-4 py-2.5">
+                      {isLinked ? (
+                        <span
+                          title={`Derived from a ${sourceType === 'HOMEWORK' ? 'homework' : 'quiz'} — read-only. Update the source instead.`}
+                          className="inline-block w-24 border border-dashed border-slate-300 bg-slate-50 rounded-md px-2 py-1 text-sm text-slate-500"
+                        >
+                          {val !== '' ? val : '—'}
+                        </span>
+                      ) : (
+                        <input
+                          type="number"
+                          min={0}
+                          max={maxMarks}
+                          step="any"
+                          value={val}
+                          onChange={(e) => setMarks((prev) => ({ ...prev, [s.id]: e.target.value }))}
+                          placeholder="—"
+                          className="w-24 border border-slate-200 rounded-md px-2 py-1 text-sm focus:outline-none focus:ring-2 focus:ring-violet-400"
+                        />
+                      )}
+                    </td>
+                    <td className={`px-4 py-2.5 font-medium text-sm ${pctColor}`}>
+                      {pct != null ? `${pct}%` : '—'}
+                    </td>
+                    <td className="px-4 py-2.5">
+                      {isLinked ? (
+                        <span className="inline-block w-full text-sm text-slate-500">
+                          {comments[s.id] || '—'}
+                        </span>
+                      ) : (
+                        <input
+                          type="text"
+                          value={comments[s.id]}
+                          onChange={(e) => setComments((prev) => ({ ...prev, [s.id]: e.target.value }))}
+                          placeholder="Optional…"
+                          maxLength={300}
+                          className="w-full border border-slate-200 rounded-md px-2 py-1 text-sm focus:outline-none focus:ring-2 focus:ring-violet-400"
+                        />
+                      )}
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </TableScroll>
       </div>
 
       {/* Bottom save bar */}

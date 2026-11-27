@@ -4,6 +4,7 @@ import { useEffect, useRef, useState, useCallback } from 'react';
 import { useRouter } from 'next/navigation';
 import { createClient } from '@/lib/supabase/client';
 import posthog from 'posthog-js';
+import { Icon } from '@/components/ui/Icon';
 
 type Option = { id: string; text: string };
 type Question = {
@@ -235,8 +236,8 @@ export default function QuizTaker({
       {/* Tab blur warning */}
       {showBlurWarning && (
         <div className="bg-amber-50 border border-amber-200 rounded-xl px-4 py-3 text-sm text-amber-800 flex items-center justify-between">
-          <span>⚠ You left the quiz window ({tabBlurs} time{tabBlurs !== 1 ? 's' : ''}). This is recorded.</span>
-          <button onClick={() => setShowBlurWarning(false)} className="text-amber-500 ml-4">✕</button>
+          <span><Icon name="alert" className="w-4 h-4 mr-1" />You left the quiz window ({tabBlurs} time{tabBlurs !== 1 ? 's' : ''}). This is recorded.</span>
+          <button onClick={() => setShowBlurWarning(false)} aria-label="Dismiss warning" className="-my-2 ml-4 p-2 rounded-lg text-amber-800 hover:bg-amber-100"><Icon name="x" /></button>
         </div>
       )}
 
