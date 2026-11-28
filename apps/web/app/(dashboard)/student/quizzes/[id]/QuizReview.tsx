@@ -1,6 +1,7 @@
 'use client';
 
-import { useRouter } from 'next/navigation';
+import { Icon } from '@/components/ui/Icon';
+import { Button } from '@/components/ui/Button';
 
 type Option = { id: string; text: string };
 type Question = {
@@ -19,7 +20,6 @@ export default function QuizReview({
   questions: Question[];
   attempt: Attempt;
 }) {
-  const router = useRouter();
   const pct = attempt.max_score ? ((Number(attempt.score ?? 0) / Number(attempt.max_score)) * 100).toFixed(1) : null;
 
   return (
@@ -40,7 +40,7 @@ export default function QuizReview({
         )}
       </div>
 
-      <div className="bg-amber-50 border border-amber-200 rounded-xl px-4 py-2.5 text-sm text-amber-800">
+      <div className="bg-amber-50 border border-amber-200 rounded-xl px-4 py-2.5 text-base sm:text-sm text-amber-800">
         This attempt is complete and cannot be resubmitted. Review your questions and answers below.
       </div>
 
@@ -63,7 +63,7 @@ export default function QuizReview({
                   <span className={`shrink-0 text-xs font-medium px-2 py-0.5 rounded-full ${
                     isCorrect ? 'bg-emerald-100 text-emerald-700' : 'bg-rose-100 text-rose-700'
                   }`}>
-                    {isCorrect ? '✓ Correct' : '✗ Incorrect'}
+                    <Icon name={isCorrect ? 'check' : 'x'} className="w-3.5 h-3.5" /> {isCorrect ? 'Correct' : 'Incorrect'}
                   </span>
                 )}
               </div>
@@ -75,7 +75,7 @@ export default function QuizReview({
                     const isRight = q.correct_option_id === opt.id;
                     return (
                       <div key={opt.id}
-                        className={`px-4 py-2.5 rounded-xl border text-sm ${
+                        className={`px-4 py-2.5 rounded-xl border text-base sm:text-sm ${
                           isRight ? 'border-emerald-400 bg-emerald-50 text-emerald-800'
                           : isMine ? 'border-rose-400 bg-rose-50 text-rose-800'
                           : 'border-slate-200 text-slate-600'
@@ -88,7 +88,7 @@ export default function QuizReview({
                   })}
                 </div>
               ) : (
-                <div className="ml-10 rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm text-slate-700 whitespace-pre-wrap">
+                <div className="ml-10 rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-base sm:text-sm text-slate-700 whitespace-pre-wrap">
                   {myAnswer || <span className="text-slate-400">No answer given.</span>}
                 </div>
               )}
@@ -97,10 +97,9 @@ export default function QuizReview({
         })}
       </div>
 
-      <button onClick={() => router.push('/student/quizzes')}
-        className="px-6 py-2.5 rounded-lg bg-slate-900 text-white font-medium hover:bg-slate-700">
+      <Button href="/student/quizzes">
         Back to quizzes
-      </button>
+      </Button>
     </div>
   );
 }

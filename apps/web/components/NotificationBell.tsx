@@ -1,27 +1,26 @@
 'use client';
 
-import { useEffect, useState } from 'react';
-import { useRouter, usePathname } from 'next/navigation';
-import { apiFetch } from '@/lib/api';
+import Link from 'next/link';
+import { usePathname } from 'next/navigation';
 
-export default function NotificationBell() {
-  const [count, setCount] = useState(0);
+/**
+ * Top-bar bell: the number of unread alerts and messages (not to-dos; see
+ * feedUnreadTotal). The count comes from the caller (DashboardShell derives it
+ * from the shared dashboard-feed query), so the bell, the sidebar badges and
+ * the dashboard feed share one request and update together when items are
+ * marked read.
+ */
+export default function NotificationBell({ count }: { count: number }) {
   const pathname = usePathname();
-  const router = useRouter();
-
-  useEffect(() => {
-    apiFetch<{ count: number }>('/notifications/unread-count')
-      .then((res) => setCount(res.count))
-      .catch(() => {});
-  }, [pathname]);
 
   return (
-    <button
-      onClick={() => router.push('/notifications')}
-      className="relative p-1.5 rounded-md text-slate-500 hover:bg-slate-100 transition-colors"
-      aria-label={`Notifications${count > 0 ? ` (${count} unread)` : ''}`}
+    <Link
+      href="/notifications"
+      aria-current={pathname === '/notifications' ? 'page' : undefined}
+      className="relative h-10 w-10 shrink-0 inline-flex items-center justify-center rounded-shell text-slate-600 hover:bg-slate-100 transition-colors"
+      aria-label={`Notifications${count > 0 ? `, ${count} unread` : ', none unread'}`}
     >
-      <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+      <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
         <path
           strokeLinecap="round"
           strokeLinejoin="round"
@@ -30,10 +29,10 @@ export default function NotificationBell() {
         />
       </svg>
       {count > 0 && (
-        <span className="absolute -top-0.5 -right-0.5 flex h-4 w-4 items-center justify-center rounded-full bg-red-500 text-[10px] font-bold text-white leading-none">
+        <span className="absolute top-1 right-1 flex h-4 min-w-[1rem] px-1 items-center justify-center rounded-full bg-rose-600 text-[10px] font-bold text-white leading-none tabular">
           {count > 9 ? '9+' : count}
         </span>
       )}
-    </button>
+    </Link>
   );
 }

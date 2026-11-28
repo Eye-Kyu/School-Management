@@ -1,13 +1,17 @@
 'use client';
 
 import { Suspense } from 'react';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { createClient } from '@/lib/supabase/client';
 import { apiFetch, API_BASE } from '@/lib/api';
-import { EmailLoginInput } from '@school-manager/types';
 import posthog from 'posthog-js';
 import { safeInternalPath } from '@/lib/utils/safeRedirect';
+import { Button } from '@/components/ui/Button';
+import { normalizePhone, PHONE_HINT } from '@/lib/forms/phone';
+import { friendlyAuthError } from '@/lib/auth/authMessages';
+
+const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 type Tab = 'email' | 'phone';
 
@@ -65,31 +69,46 @@ function LoginPageInner() {
   const [phone, setPhone] = useState('');
   const [otp, setOtp] = useState('');
   const [otpSent, setOtpSent] = useState(false);
+  // Move focus to the code field once the code has been sent (a response to
+  // the user's own action, not focus-grabbing on page load).
+  const otpRef = useRef<HTMLInputElement>(null);
+  useEffect(() => { if (otpSent) otpRef.current?.focus(); }, [otpSent]);
   const [error, setError] = useState('');
+  // Which field the error is about, so it can be marked and described.
+  const [errorField, setErrorField] = useState<'email' | 'password' | 'phone' | 'otp' | null>(null);
   const [loading, setLoading] = useState(false);
+  function fail(message: string, field: typeof errorField = null) {
+    setError(message);
+    setErrorField(field);
+    if (field) document.getElementById(field)?.focus();
+  }
 
   const supabase = createClient();
 
   async function handleEmailLogin(e: React.FormEvent) {
     e.preventDefault();
-    setError('');
+    setError(''); setErrorField(null);
 
-    const result = EmailLoginInput.safeParse({ email, password });
-    if (!result.success) {
-      setError(result.error.issues[0]?.message ?? 'Invalid input');
-      return;
-    }
+    // Only check that something was entered. The shared EmailLoginInput
+    // schema demands 8+ characters, which is a rule for SETTING a password;
+    // enforcing it here locked out anyone whose password is older and
+    // shorter (the profile page allowed 6 until recently). Supabase decides
+    // whether the password is right.
+    const trimmedEmail = email.trim();
+    if (!trimmedEmail) return fail('Enter your email address.', 'email');
+    if (!EMAIL.test(trimmedEmail)) return fail('Enter a full email address, e.g. name@school.ac.ke', 'email');
+    if (!password) return fail('Enter your password.', 'password');
 
     setLoading(true);
-    const { data: { user }, error: authError } = await supabase.auth.signInWithPassword({ email, password });
+    const { data: { user }, error: authError } = await supabase.auth.signInWithPassword({ email: trimmedEmail, password });
     setLoading(false);
 
     if (authError) {
-      setError(authError.message);
+      fail(friendlyAuthError(authError.message));
       fetch(`${API_BASE}/auth/failed-login`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ email }),
+        body: JSON.stringify({ email: trimmedEmail }),
       }).catch(() => {});
       return;
     }
@@ -119,21 +138,25 @@ function LoginPageInner() {
 
   async function handleSendOtp(e: React.FormEvent) {
     e.preventDefault();
-    setError('');
-    if (!phone.match(/^\+\d{7,15}$/)) {
-      setError('Phone must be E.164 format e.g. +254700000000');
-      return;
+    setError(''); setErrorField(null);
+    // Accept 0712 345 678 etc.; Supabase needs +254712345678. The normalised
+    // number is kept in state so verifyOtp() uses the same one.
+    const normalized = normalizePhone(phone);
+    if (!normalized.match(/^\+\d{7,15}$/)) {
+      return fail(phone.trim() ? `Enter a valid phone number, ${PHONE_HINT}` : 'Enter your phone number.', 'phone');
     }
+    setPhone(normalized);
     setLoading(true);
-    const { error: authError } = await supabase.auth.signInWithOtp({ phone });
+    const { error: authError } = await supabase.auth.signInWithOtp({ phone: normalized });
     setLoading(false);
-    if (authError) { setError(authError.message); return; }
+    if (authError) { fail(friendlyAuthError(authError.message), 'phone'); return; }
     setOtpSent(true);
   }
 
   async function handleVerifyOtp(e: React.FormEvent) {
     e.preventDefault();
-    setError('');
+    setError(''); setErrorField(null);
+    if (!/^\d{6}$/.test(otp)) return fail('Enter the 6-digit code from the SMS.', 'otp');
     setLoading(true);
     const { data: { user }, error: authError } = await supabase.auth.verifyOtp({
       phone,
@@ -141,7 +164,7 @@ function LoginPageInner() {
       type: 'sms',
     });
     setLoading(false);
-    if (authError) { setError(authError.message); return; }
+    if (authError) { fail(friendlyAuthError(authError.message), 'otp'); return; }
 
     apiFetch('/auth/events', { method: 'POST', body: JSON.stringify({ action: 'auth.login' }) }).catch(() => {});
 
@@ -173,39 +196,42 @@ function LoginPageInner() {
         Use the credentials your school admin gave you.
       </p>
 
-      <div className="flex rounded-lg border border-slate-200 p-1 mb-6 gap-1">
+      <div role="tablist" aria-label="Sign in with" className="flex rounded-lg border border-slate-200 p-1 mb-6 gap-1">
         {(['email', 'phone'] as Tab[]).map((t) => (
           <button
             key={t}
             type="button"
-            onClick={() => { setTab(t); setError(''); setOtpSent(false); }}
-            className={`flex-1 py-1.5 text-sm rounded-md transition-colors ${
+            role="tab"
+            aria-selected={tab === t}
+            onClick={() => { setTab(t); setError(''); setErrorField(null); setOtpSent(false); }}
+            className={`flex-1 min-h-10 text-sm rounded-md transition-colors ${
               tab === t ? 'bg-slate-900 text-white' : 'text-slate-600 hover:text-slate-900'
             }`}
           >
-            {t === 'email' ? 'Email' : 'Phone (OTP)'}
+            {t === 'email' ? 'Email' : 'Phone (SMS code)'}
           </button>
         ))}
       </div>
 
       {error && (
-        <p className="text-sm text-red-600 bg-red-50 border border-red-200 rounded-md px-3 py-2 mb-4">
+        <p id="login-error" role="alert" className="text-sm text-red-700 bg-red-50 border border-red-200 rounded-md px-3 py-2 mb-4">
           {error}
         </p>
       )}
 
       {tab === 'email' && (
-        <form onSubmit={handleEmailLogin} className="space-y-4">
+        <form onSubmit={handleEmailLogin} noValidate className="space-y-4">
           <div>
             <label htmlFor="email" className="block text-sm font-medium text-slate-700">
               Email
             </label>
             <input
-              id="email" type="email" required value={email}
+              id="email" type="email" required value={email} aria-invalid={errorField === 'email' || undefined} aria-describedby={errorField === 'email' ? 'login-error' : undefined}
+              autoComplete="email" inputMode="email" autoCapitalize="none" spellCheck={false}
               onChange={(e) => setEmail(e.target.value)}
               placeholder="you@school.tld"
               className="mt-1 block w-full rounded-md border border-slate-300 px-3 py-2
-                         text-sm focus:border-slate-500 focus:outline-none"
+                         text-base sm:text-sm focus:border-slate-500 focus:outline-none focus:ring-2 focus:ring-slate-300"
             />
           </div>
           <div>
@@ -214,57 +240,52 @@ function LoginPageInner() {
             </label>
             <div className="relative mt-1">
               <input
-                id="password" type={showPassword ? 'text' : 'password'} required value={password}
+                id="password" type={showPassword ? 'text' : 'password'} required value={password} aria-invalid={errorField === 'password' || undefined} aria-describedby={errorField === 'password' ? 'login-error' : undefined}
+                autoComplete="current-password"
                 onChange={(e) => setPassword(e.target.value)}
                 className="block w-full rounded-md border border-slate-300 px-3 py-2 pr-10
-                           text-sm focus:border-slate-500 focus:outline-none"
+                           text-base sm:text-sm focus:border-slate-500 focus:outline-none focus:ring-2 focus:ring-slate-300"
               />
-              <button type="button" tabIndex={-1} onClick={() => setShowPassword((v) => !v)}
-                className="absolute inset-y-0 right-0 flex items-center px-3 text-slate-400 hover:text-slate-600">
+              <button type="button" onClick={() => setShowPassword((v) => !v)}
+                aria-label={showPassword ? 'Hide password' : 'Show password'} aria-pressed={showPassword}
+                className="absolute inset-y-0 right-0 flex items-center px-3 text-slate-500 hover:text-slate-800 rounded-r-md focus-visible:outline focus-visible:outline-2 focus-visible:outline-slate-900">
                 {showPassword ? <EyeOff /> : <Eye />}
               </button>
             </div>
           </div>
-          <a href="/reset-password" className="block text-sm text-slate-500 hover:text-slate-900">
+          <a href="/reset-password" className="inline-flex min-h-10 items-center text-sm text-slate-600 hover:text-slate-900 underline-offset-2 hover:underline">
             Forgot password?
           </a>
-          <button
-            type="submit" disabled={loading}
-            className="w-full bg-slate-900 text-white py-2 rounded-md text-sm font-medium
-                       hover:bg-slate-700 disabled:opacity-50 transition-colors"
-          >
-            {loading ? 'Signing in…' : 'Sign in'}
-          </button>
+          <Button type="submit" loading={loading} loadingText="Signing in…" className="w-full">
+            Sign in
+          </Button>
         </form>
       )}
 
       {tab === 'phone' && !otpSent && (
-        <form onSubmit={handleSendOtp} className="space-y-4">
+        <form onSubmit={handleSendOtp} noValidate className="space-y-4">
           <div>
             <label htmlFor="phone" className="block text-sm font-medium text-slate-700">
               Phone number
             </label>
             <input
               id="phone" type="tel" required value={phone}
+              autoComplete="tel" aria-invalid={errorField === 'phone' || undefined} aria-describedby={errorField === 'phone' ? 'phone-hint login-error' : 'phone-hint'}
               onChange={(e) => setPhone(e.target.value)}
-              placeholder="+254700000000"
+              placeholder="0712 345 678"
               className="mt-1 block w-full rounded-md border border-slate-300 px-3 py-2
-                         text-sm focus:border-slate-500 focus:outline-none"
+                         text-base sm:text-sm focus:border-slate-500 focus:outline-none focus:ring-2 focus:ring-slate-300"
             />
-            <p className="mt-1 text-xs text-slate-400">E.164 format e.g. +254700000000</p>
+            <p id="phone-hint" className="mt-1 text-sm text-slate-600">{PHONE_HINT}</p>
           </div>
-          <button
-            type="submit" disabled={loading}
-            className="w-full bg-slate-900 text-white py-2 rounded-md text-sm font-medium
-                       hover:bg-slate-700 disabled:opacity-50 transition-colors"
-          >
-            {loading ? 'Sending…' : 'Send OTP'}
-          </button>
+          <Button type="submit" loading={loading} loadingText="Sending…" className="w-full">
+            Send code
+          </Button>
         </form>
       )}
 
       {tab === 'phone' && otpSent && (
-        <form onSubmit={handleVerifyOtp} className="space-y-4">
+        <form onSubmit={handleVerifyOtp} noValidate className="space-y-4">
           <p className="text-sm text-slate-600">
             Code sent to <strong>{phone}</strong>.
           </p>
@@ -274,21 +295,18 @@ function LoginPageInner() {
             </label>
             <input
               id="otp" type="text" inputMode="numeric" maxLength={6} required value={otp}
+              autoComplete="one-time-code" ref={otpRef} aria-invalid={errorField === 'otp' || undefined} aria-describedby={errorField === 'otp' ? 'login-error' : undefined}
               onChange={(e) => setOtp(e.target.value.replace(/\D/g, ''))}
               className="mt-1 block w-full rounded-md border border-slate-300 px-3 py-2
-                         text-sm tracking-widest text-center focus:border-slate-500 focus:outline-none"
+                         text-base sm:text-sm tracking-widest text-center focus:border-slate-500 focus:outline-none focus:ring-2 focus:ring-slate-300"
             />
           </div>
-          <button
-            type="submit" disabled={loading}
-            className="w-full bg-slate-900 text-white py-2 rounded-md text-sm font-medium
-                       hover:bg-slate-700 disabled:opacity-50 transition-colors"
-          >
-            {loading ? 'Verifying…' : 'Verify & sign in'}
-          </button>
-          <button type="button" onClick={() => { setOtpSent(false); setOtp(''); }}
-            className="w-full text-sm text-slate-500 hover:text-slate-900">
-            ← Change number
+          <Button type="submit" loading={loading} loadingText="Verifying…" className="w-full">
+            Verify &amp; sign in
+          </Button>
+          <button type="button" onClick={() => { setOtpSent(false); setOtp(''); setError(''); setErrorField(null); }}
+            className="w-full min-h-10 text-sm text-slate-600 hover:text-slate-900">
+            Use a different number
           </button>
         </form>
       )}

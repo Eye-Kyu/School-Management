@@ -8,11 +8,13 @@ import type { FeedDensity } from '@/lib/hooks/useDashboardFeedPrefs';
 import { timeAgo } from '@/lib/utils/timeAgo';
 
 export function FeedCard({
-  entry, density, onMarkRead,
+  entry, density, onMarkRead, onOpen,
 }: {
   entry: FeedEntry;
   density: FeedDensity;
   onMarkRead: (entry: FeedEntry) => void;
+  /** Opening an item counts as reading it (see useMarkOpened). */
+  onOpen?: (entry: FeedEntry) => void;
 }) {
   const compact = density === 'compact';
 
@@ -24,10 +26,17 @@ export function FeedCard({
         compact ? 'px-4 py-2' : 'px-5 py-4',
       )}
     >
-      <Link href={entry.href} className="flex items-start gap-3 min-w-0">
+      <Link href={entry.href} onClick={() => onOpen?.(entry)} className="flex items-start gap-3 min-w-0">
         <FeedIcon source={entry.source} />
         <div className="min-w-0 flex-1">
           <div className="flex items-center gap-2 flex-wrap">
+            {/* Colour alone does not tell a screen reader which items are new. */}
+            {!entry.isRead && entry.source !== 'reminders' && (
+              <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-role">
+                <span className="h-2 w-2 rounded-full bg-role" aria-hidden="true" />
+                <span className="sr-only">Unread:</span>
+              </span>
+            )}
             <p className={cn('font-medium text-slate-900', entry.isRead ? 'font-normal text-slate-700' : '', compact ? 'text-sm' : 'text-[15px]')}>
               {entry.title}
             </p>
@@ -53,8 +62,8 @@ export function FeedCard({
         <button
           onClick={(e) => { e.preventDefault(); e.stopPropagation(); onMarkRead(entry); }}
           className={cn(
-            'absolute top-3 right-3 text-xs text-slate-500 hover:text-slate-800',
-            'opacity-0 group-hover:opacity-100 focus-visible:opacity-100 transition-opacity duration-150',
+            'absolute top-2 right-2 min-h-9 px-2 rounded-lg text-xs text-slate-600 hover:text-slate-900 hover:bg-slate-100',
+            'sm:opacity-0 sm:group-hover:opacity-100 focus-visible:opacity-100 transition-opacity duration-150',
           )}
           aria-label={`Mark "${entry.title}" as read`}
         >

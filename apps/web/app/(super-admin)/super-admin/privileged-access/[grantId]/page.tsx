@@ -11,6 +11,7 @@ import {
   PRIVILEGED_ACCESS_SCOPE_LABELS,
   type PrivilegedAccessGrant,
 } from '@/lib/privilegedAccess';
+import { useConfirm } from '@/components/ui/Feedback';
 
 type SchoolOverview = {
   users: {
@@ -161,9 +162,11 @@ export default function PrivilegedAccessViewerPage() {
     }
   }, [grant]);
 
+  const confirm = useConfirm();
+
   async function endSession() {
     if (!grant) return;
-    if (!confirm('End this privileged access session now?')) return;
+    if (!(await confirm({ title: 'End this privileged access session now?', confirmLabel: 'End session', tone: 'danger' }))) return;
     setEnding(true);
     try {
       await apiFetch(`/super-admin/privileged-access/grants/${grant.id}/end`, { method: 'POST' });

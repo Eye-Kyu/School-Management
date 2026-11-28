@@ -2,6 +2,7 @@ import { createClient } from '@/lib/supabase/server';
 import BackButton from '@/components/BackButton';
 import Link from 'next/link';
 import UserAvatar from '@/components/UserAvatar';
+import { Icon } from '@/components/ui/Icon';
 
 function timeAgo(iso: string) {
   const diff = Date.now() - new Date(iso).getTime();
@@ -69,7 +70,7 @@ export default async function AdminMessagesPage({
             flaggedOnly ? 'bg-rose-600 text-white' : 'bg-white border border-slate-200 text-slate-600 hover:bg-slate-50'
           }`}
         >
-          ⚑ Flagged {flaggedCount > 0 && `(${flaggedCount})`}
+          <Icon name="flag" className="w-3.5 h-3.5" /> Flagged {flaggedCount > 0 && `(${flaggedCount})`}
         </Link>
       </div>
 
@@ -116,7 +117,7 @@ export default async function AdminMessagesPage({
                 </div>
                 <div className="shrink-0 flex items-center gap-2">
                   {c.is_flagged && (
-                    <span className="text-xs bg-rose-100 text-rose-600 font-medium px-2 py-0.5 rounded-full">⚑</span>
+                    <span className="text-xs bg-rose-100 text-rose-700 font-medium px-2 py-0.5 rounded-full"><Icon name="flag" label="Flagged" className="w-3 h-3" /></span>
                   )}
                   {c.last_message_at && (
                     <span className="text-xs text-slate-400">{timeAgo(c.last_message_at)}</span>

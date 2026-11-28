@@ -34,7 +34,7 @@ export default async function QuizBuilderPage({ params }: { params: { id: string
 
   const { data: attempts } = await supabase
     .from('quiz_attempts')
-    .select('id, student_id, submitted_at, score, max_score, tab_blur_count, student:students!student_id(user:users!user_id(full_name))')
+    .select('id, student_id, submitted_at, score, max_score, tab_blur_count, answers, student:students!student_id(user:users!user_id(full_name))')
     .eq('quiz_id', params.id)
     .not('submitted_at', 'is', null)
     .order('submitted_at', { ascending: false });

@@ -6,6 +6,7 @@ import { getCurrentUserRow } from '@/lib/supabase/currentUser';
 import { apiFetch } from '@/lib/api';
 import { useModuleAccess } from '@/lib/hooks/useModuleAccess';
 import SubmissionFileLink from '@/components/SubmissionFileLink';
+import { Icon } from '@/components/ui/Icon';
 
 type Student = { id: string; user: { full_name: string } };
 type Submission = {
@@ -188,7 +189,7 @@ export default function SubmissionsClient({
                           : plagiarismResults[s.id]!.recommendation === 'review' ? 'bg-amber-50 text-amber-700 border border-amber-200'
                           : 'bg-emerald-50 text-emerald-700 border border-emerald-200'
                         }`}>
-                          <span>{plagiarismResults[s.id]!.recommendation === 'flag' ? '🚩' : plagiarismResults[s.id]!.recommendation === 'review' ? '⚠️' : '✓'}</span>
+                          <Icon name={plagiarismResults[s.id]!.recommendation === 'flag' ? 'flag' : plagiarismResults[s.id]!.recommendation === 'review' ? 'alert' : 'check'} label={`Recommendation: ${plagiarismResults[s.id]!.recommendation}`} className="w-3.5 h-3.5" />
                           <span className="font-medium">AI: {(plagiarismResults[s.id]!.ai_probability * 100).toFixed(0)}%</span>
                           <span>·</span>
                           <span>Plagiarism risk: {plagiarismResults[s.id]!.plagiarism_risk}</span>
@@ -202,7 +203,7 @@ export default function SubmissionsClient({
                           disabled={checkingPlagiarism[s.id]}
                           className="text-xs text-slate-500 hover:text-violet-600 transition-colors disabled:opacity-50"
                         >
-                          {checkingPlagiarism[s.id] ? '🔍 Checking…' : '🔍 Check with AI'}
+                          <Icon name="search" className="w-3.5 h-3.5" /> {checkingPlagiarism[s.id] ? 'Checking…' : 'Check with AI'}
                         </button>
                       )
                     )}

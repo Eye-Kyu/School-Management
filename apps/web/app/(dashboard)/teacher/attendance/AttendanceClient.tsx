@@ -7,6 +7,8 @@ import { useQueryClient } from '@tanstack/react-query';
 import { Badge } from '@school-manager/ui';
 import { apiFetch } from '@/lib/api';
 import posthog from 'posthog-js';
+import { TableScroll } from '@/components/ui/TableScroll';
+import { usePrompt } from '@/components/ui/Feedback';
 
 type RosterStudent = {
   id: string;
@@ -53,6 +55,9 @@ export default function AttendanceClient({
   currentPrefect: CurrentPrefect;
 }) {
   const router = useRouter();
+  const prompt = usePrompt();
+  const [remarkError, setRemarkError] = useState('');
+  const [prefectError, setPrefectError] = useState('');
   const queryClient = useQueryClient();
   const [isPending, startTransition] = useTransition();
 
@@ -142,12 +147,24 @@ export default function AttendanceClient({
   }
 
   async function handleAssignPrefect() {
-    if (!classId || !prefectStudentId) return;
+    if (!classId) return;
+    if (!prefectStudentId) {
+      setPrefectError('Choose the student to make Class Prefect.');
+      document.getElementById('prefect-student')?.focus();
+      return;
+    }
+    setPrefectError('');
     setSettingPrefect(true);
     setError('');
     try {
       if (currentPrefect) {
-        const reason = prompt('Reason for changing the Class Prefect?');
+        const reason = await prompt({
+          title: `Make ${roster.find((s) => s.id === prefectStudentId)?.fullName ?? 'this student'} Class Prefect?`,
+          body: `${currentPrefect.fullName} will stop being Class Prefect.`,
+          label: 'Reason for the change',
+          confirmLabel: 'Change prefect',
+          maxLength: 500,
+        });
         if (reason === null) { setSettingPrefect(false); return; }
         await apiFetch('/prefects/class/change', {
           method: 'POST',
@@ -217,7 +234,15 @@ export default function AttendanceClient({
   }
 
   async function submitRemarkRequest() {
-    if (!classId || remarkReason.trim().length < 20) return;
+    if (!classId) return;
+    const n = remarkReason.trim().length;
+    // Was a button disabled until 20 characters, with no hint why.
+    if (n < 20) {
+      setRemarkError(n === 0 ? 'Say why the register needs changing.' : `Add a little more detail: at least 20 characters (${20 - n} to go).`);
+      document.getElementById('remark-reason')?.focus();
+      return;
+    }
+    setRemarkError('');
     setSaving(true);
     setError('');
     try {
@@ -292,23 +317,28 @@ export default function AttendanceClient({
             )
           ) : (
             <>
+              <label htmlFor="prefect-student" className="sr-only">Class Prefect</label>
               <select
+                id="prefect-student"
                 value={prefectStudentId}
-                onChange={(e) => setPrefectStudentId(e.target.value)}
+                onChange={(e) => { setPrefectStudentId(e.target.value); setPrefectError(''); }}
                 disabled={settingPrefect}
-                className="rounded-md border border-slate-300 px-3 py-1.5 text-sm disabled:opacity-50"
+                aria-invalid={prefectError ? true : undefined}
+                aria-describedby={prefectError ? 'prefect-student-error' : undefined}
+                className="min-h-10 rounded-lg border border-slate-300 bg-white px-3 text-base sm:text-sm disabled:opacity-50 aria-[invalid=true]:border-rose-500"
               >
-                <option value="">— choose a student —</option>
+                <option value="">Choose a student</option>
                 {initialRoster.map((s) => (
                   <option key={s.id} value={s.id}>{s.fullName} ({s.admissionNo})</option>
                 ))}
               </select>
-              <button type="button" onClick={handleAssignPrefect} disabled={settingPrefect || !prefectStudentId}
-                className="text-xs font-medium text-white bg-slate-900 px-3 py-1.5 rounded-md hover:bg-slate-700 disabled:opacity-50">
+              <button type="button" onClick={handleAssignPrefect} disabled={settingPrefect} aria-busy={settingPrefect || undefined}
+                className="min-h-10 text-sm font-medium text-white bg-slate-900 px-4 rounded-lg hover:bg-slate-700 disabled:opacity-50">
                 {settingPrefect ? 'Saving…' : 'Confirm'}
               </button>
-              <button type="button" onClick={() => { setShowPrefectPicker(false); setPrefectStudentId(''); }}
-                className="text-xs text-slate-500 hover:text-slate-600">Cancel</button>
+              <button type="button" onClick={() => { setShowPrefectPicker(false); setPrefectStudentId(''); setPrefectError(''); }}
+                className="min-h-10 px-3 rounded-lg text-sm text-slate-600 hover:text-slate-900 hover:bg-slate-100">Cancel</button>
+              {prefectError && <p id="prefect-student-error" className="basis-full text-sm text-rose-700">{prefectError}</p>}
             </>
           )}
         </div>
@@ -345,92 +375,100 @@ export default function AttendanceClient({
             <p role="alert" className="text-sm text-red-600 bg-red-50 rounded px-3 py-2">{error}</p>
           )}
           {saved && (
-            <p className="text-sm text-green-700 bg-green-50 rounded px-3 py-2">
+            <p role="status" className="text-sm text-emerald-800 bg-emerald-50 rounded-lg px-3 py-2">
               {hasExisting
                 ? 'Re-marking request submitted. You can apply the change once your Department Head approves it — see "My Requests".'
                 : `Attendance saved for ${editableRoster.length} student${editableRoster.length !== 1 ? 's' : ''}.`}
             </p>
           )}
           {hasExisting && !saved && (
-            <p className="text-xs text-amber-700 bg-amber-50 border border-amber-200 rounded px-3 py-2">
+            <p className="text-sm text-amber-900 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2">
               Attendance for this day is already submitted. Changing a status below and saving will submit a re-marking request for Department Head approval — it won&apos;t change anything immediately.
             </p>
           )}
           {showRemarkReason && (
             <div className="bg-slate-50 border border-slate-200 rounded-lg p-3 space-y-2">
-              <p className="text-xs text-slate-600">
-                Requesting to change {changedStudents.length} student{changedStudents.length !== 1 ? 's' : ''}. Reason (at least 20 characters):
-              </p>
-              <textarea value={remarkReason} onChange={(e) => setRemarkReason(e.target.value)} rows={2} minLength={20}
+              <label htmlFor="remark-reason" className="block text-sm font-medium text-slate-800">
+                Reason for changing {changedStudents.length} student{changedStudents.length !== 1 ? 's' : ''}
+              </label>
+              <textarea id="remark-reason" value={remarkReason} onChange={(e) => { setRemarkReason(e.target.value); setRemarkError(''); }} rows={2}
                 aria-label="Reason for re-marking request"
-                className="w-full rounded-md border border-slate-300 px-3 py-2 text-sm resize-none" />
+                aria-invalid={remarkError ? true : undefined}
+                aria-describedby={remarkError ? 'remark-reason-hint remark-reason-error' : 'remark-reason-hint'}
+                className="w-full rounded-lg border border-slate-300 px-3 py-2 text-base sm:text-sm resize-y aria-[invalid=true]:border-rose-500" />
+              <p id="remark-reason-hint" className="text-sm text-slate-600">
+                Your Department Head reads this before approving. At least 20 characters ({remarkReason.trim().length} so far).
+              </p>
+              {remarkError && <p id="remark-reason-error" className="text-sm text-rose-700">{remarkError}</p>}
               <div className="flex gap-2">
-                <button type="button" onClick={submitRemarkRequest} disabled={saving || remarkReason.trim().length < 20}
-                  className="text-xs font-medium bg-slate-900 text-white px-3 py-1.5 rounded-md disabled:opacity-50">
+                <button type="button" onClick={submitRemarkRequest} disabled={saving} aria-busy={saving || undefined}
+                  className="min-h-10 text-sm font-medium bg-slate-900 text-white px-4 rounded-lg hover:bg-slate-700 disabled:opacity-50">
                   {saving ? 'Submitting…' : 'Submit request'}
                 </button>
-                <button type="button" onClick={() => setShowRemarkReason(false)} className="text-xs text-slate-500 hover:text-slate-600">Cancel</button>
+                <button type="button" onClick={() => { setShowRemarkReason(false); setRemarkError(''); }} className="min-h-10 px-3 rounded-lg text-sm text-slate-600 hover:text-slate-900 hover:bg-slate-100">Cancel</button>
               </div>
             </div>
           )}
 
           {/* Roster table */}
           <div className="bg-white border border-slate-200 rounded-lg overflow-hidden">
-            <table className="w-full text-sm">
-              <thead className="bg-slate-50 border-b border-slate-200">
-                <tr>
-                  <th className="px-4 py-2 text-left text-xs font-medium text-slate-500">Student</th>
-                  <th className="px-4 py-2 text-left text-xs font-medium text-slate-500">Adm No</th>
-                  {STATUSES.map((s) => (
-                    <th key={s} scope="col" className="px-3 py-2 text-center text-xs font-medium text-slate-500">
-                      {STATUS_LABEL[s]}
-                    </th>
-                  ))}
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100">
-                {roster.map((student) => {
-                  const current = statuses[student.id] ?? 'PRESENT';
-                  const locked = student.excusedByAbsenceRequest;
-                  return (
-                    <tr key={student.id} className={locked ? 'bg-slate-50 text-slate-500' : 'hover:bg-slate-50'}>
-                      <td className="px-4 py-2.5 font-medium">
-                        {student.fullName}
-                        {currentPrefect?.studentId === student.id && (
-                          <Badge variant="classPrefect" className="ml-2">Prefect</Badge>
-                        )}
-                        {locked && (
-                          <Badge variant="secondary" className="ml-2">Approved absence</Badge>
-                        )}
-                        {isClassTeacher && (
-                          <Link
-                            href={`/students/${student.id}/360`}
-                            className="ml-2 text-xs text-violet-600 hover:text-violet-800 transition-colors"
-                          >
-                            View 360
-                          </Link>
-                        )}
-                      </td>
-                      <td className="px-4 py-2.5 text-slate-500 text-xs">{student.admissionNo}</td>
-                      {STATUSES.map((s) => (
-                        <td key={s} className="px-3 py-2.5 text-center">
-                          <input
-                            type="radio"
-                            name={`status-${student.id}`}
-                            value={s}
-                            checked={current === s}
-                            disabled={locked}
-                            onChange={() => setStatus(student.id, s)}
-                            aria-label={`${student.fullName} — ${STATUS_LABEL[s]}`}
-                            className="accent-slate-700 disabled:opacity-40"
-                          />
+            <TableScroll label="Class register">
+              <table className="w-full text-sm">
+                <thead className="bg-slate-50 border-b border-slate-200">
+                  <tr>
+                    <th className="px-4 py-2 text-left text-xs font-medium text-slate-500">Student</th>
+                    <th className="px-4 py-2 text-left text-xs font-medium text-slate-500">Adm No</th>
+                    {STATUSES.map((s) => (
+                      <th key={s} scope="col" className="px-3 py-2 text-center text-xs font-medium text-slate-500">
+                        {STATUS_LABEL[s]}
+                      </th>
+                    ))}
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100">
+                  {roster.map((student) => {
+                    const current = statuses[student.id] ?? 'PRESENT';
+                    const locked = student.excusedByAbsenceRequest;
+                    return (
+                      <tr key={student.id} className={locked ? 'bg-slate-50 text-slate-500' : 'hover:bg-slate-50'}>
+                        <td className="px-4 py-2.5 font-medium">
+                          {student.fullName}
+                          {currentPrefect?.studentId === student.id && (
+                            <Badge variant="classPrefect" className="ml-2">Prefect</Badge>
+                          )}
+                          {locked && (
+                            <Badge variant="secondary" className="ml-2">Approved absence</Badge>
+                          )}
+                          {isClassTeacher && (
+                            <Link
+                              href={`/students/${student.id}/360`}
+                              className="ml-2 text-xs text-violet-600 hover:text-violet-800 transition-colors"
+                            >
+                              View 360
+                            </Link>
+                          )}
                         </td>
-                      ))}
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
+                        <td className="px-4 py-2.5 text-slate-500 text-xs">{student.admissionNo}</td>
+                        {STATUSES.map((s) => (
+                          <td key={s} className="px-3 py-2.5 text-center">
+                            <input
+                              type="radio"
+                              name={`status-${student.id}`}
+                              value={s}
+                              checked={current === s}
+                              disabled={locked}
+                              onChange={() => setStatus(student.id, s)}
+                              aria-label={`${student.fullName} — ${STATUS_LABEL[s]}`}
+                              className="accent-slate-700 disabled:opacity-40"
+                            />
+                          </td>
+                        ))}
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </TableScroll>
           </div>
 
           {/* Quick-select all */}

@@ -1,7 +1,10 @@
 import { createClient } from '@/lib/supabase/server';
 import BackButton from '@/components/BackButton';
+import { pickActiveChild } from '@/lib/parent/activeChild';
+import { getSavedChildId } from '@/lib/parent/getActiveChildId';
 import { fetchAttendanceData } from '@/lib/attendance/fetchAttendanceData';
 import { calculateAttendanceRate } from '@school-manager/types';
+import { TableScroll } from '@/components/ui/TableScroll';
 
 const STATUS_STYLE: Record<string, string> = {
   PRESENT: 'bg-emerald-100 text-emerald-700',
@@ -10,7 +13,11 @@ const STATUS_STYLE: Record<string, string> = {
   EXCUSED: 'bg-slate-100 text-slate-600',
 };
 
-export default async function ParentAttendancePage() {
+export default async function ParentAttendancePage({
+  searchParams,
+}: {
+  searchParams: { studentId?: string };
+}) {
   const supabase = createClient();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return null;
@@ -29,7 +36,7 @@ export default async function ParentAttendancePage() {
     : { data: [] };
 
   const students = (guardianLinks ?? []).map((g: any) => g.student).filter(Boolean);
-  const firstStudent = students[0];
+  const firstStudent = pickActiveChild<any>(students, [searchParams.studentId, getSavedChildId()]);
 
   const { data: currentTerm } = await supabase
     .from('terms')
@@ -80,7 +87,7 @@ export default async function ParentAttendancePage() {
         <BackButton href="/parent" />
         <div>
           <h1 className="text-2xl font-semibold">{childName}'s attendance</h1>
-          <p className="text-sm text-slate-500 mt-0.5">{currentTerm?.name ?? 'Current term'}</p>
+          <p className="text-base sm:text-sm text-slate-500 mt-0.5">{currentTerm?.name ?? 'Current term'}</p>
         </div>
       </div>
 
@@ -108,7 +115,7 @@ export default async function ParentAttendancePage() {
       {rate !== null && (
         <div className="bg-white border border-slate-200 rounded-xl p-5">
           <div className="flex items-center justify-between mb-2">
-            <span className="text-sm font-medium text-slate-700">Attendance rate</span>
+            <span className="text-base sm:text-sm font-medium text-slate-700">Attendance rate</span>
             <span className={`text-lg font-bold ${rate >= 80 ? 'text-emerald-600' : rate >= 60 ? 'text-amber-600' : 'text-rose-600'}`}>
               {rate}%
             </span>
@@ -125,35 +132,37 @@ export default async function ParentAttendancePage() {
 
       {/* Records table */}
       {(records ?? []).length === 0 ? (
-        <div className="bg-white border border-slate-200 rounded-xl px-5 py-10 text-center text-sm text-slate-500">
+        <div className="bg-white border border-slate-200 rounded-xl px-5 py-10 text-center text-base sm:text-sm text-slate-500">
           No attendance records yet this term.
         </div>
       ) : (
         <div className="bg-white border border-slate-200 rounded-xl overflow-hidden">
-          <table className="w-full text-sm">
-            <thead className="bg-slate-50 border-b border-slate-200">
-              <tr>
-                <th className="px-4 py-2.5 text-left text-xs font-semibold text-slate-500">Date</th>
-                <th className="px-4 py-2.5 text-left text-xs font-semibold text-slate-500">Status</th>
-                <th className="px-4 py-2.5 text-left text-xs font-semibold text-slate-500">Note</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-100">
-              {(records ?? []).map((r) => (
-                <tr key={r.id} className="hover:bg-slate-50">
-                  <td className="px-4 py-2.5 font-medium">
-                    {new Date(r.date).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' })}
-                  </td>
-                  <td className="px-4 py-2.5">
-                    <span className={`inline-flex px-2 py-0.5 rounded-full text-xs font-medium ${STATUS_STYLE[r.status] ?? ''}`}>
-                      {r.status.charAt(0) + r.status.slice(1).toLowerCase()}
-                    </span>
-                  </td>
-                  <td className="px-4 py-2.5 text-slate-500 text-xs">{r.note ?? '—'}</td>
+          <TableScroll label="Attendance record">
+            <table className="w-full text-sm">
+              <thead className="bg-slate-50 border-b border-slate-200">
+                <tr>
+                  <th className="px-4 py-2.5 text-left text-xs font-semibold text-slate-500">Date</th>
+                  <th className="px-4 py-2.5 text-left text-xs font-semibold text-slate-500">Status</th>
+                  <th className="px-4 py-2.5 text-left text-xs font-semibold text-slate-500">Note</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
+              </thead>
+              <tbody className="divide-y divide-slate-100">
+                {(records ?? []).map((r) => (
+                  <tr key={r.id} className="hover:bg-slate-50">
+                    <td className="px-4 py-2.5 font-medium">
+                      {new Date(r.date).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' })}
+                    </td>
+                    <td className="px-4 py-2.5">
+                      <span className={`inline-flex px-2 py-0.5 rounded-full text-xs font-medium ${STATUS_STYLE[r.status] ?? ''}`}>
+                        {r.status.charAt(0) + r.status.slice(1).toLowerCase()}
+                      </span>
+                    </td>
+                    <td className="px-4 py-2.5 text-slate-500 text-xs">{r.note ?? '—'}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </TableScroll>
         </div>
       )}
     </div>

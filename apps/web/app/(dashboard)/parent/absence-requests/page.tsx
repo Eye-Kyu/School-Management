@@ -26,7 +26,7 @@ export default async function ParentAbsenceRequestsPage() {
         <BackButton href="/parent" />
         <div>
           <h1 className="text-2xl font-semibold">Absence requests</h1>
-          <p className="text-sm text-slate-500 mt-0.5">Request an excused absence for a date range — once approved, those days are automatically marked Excused.</p>
+          <p className="text-base sm:text-sm text-slate-500 mt-0.5">Request an excused absence for a date range — once approved, those days are automatically marked Excused.</p>
         </div>
       </div>
       <AbsenceRequestsClient students={students} />

@@ -124,7 +124,7 @@ export default function AiTutorPage() {
               <div aria-hidden="true" className="w-7 h-7 rounded-full bg-pear flex items-center justify-center text-ink text-[11px] font-semibold shrink-0 mt-0.5">AI</div>
             )}
             <div
-              className={`max-w-[80%] rounded-2xl px-4 py-2.5 text-sm leading-relaxed ${
+              className={`max-w-[80%] rounded-2xl px-4 py-2.5 text-base sm:text-sm leading-relaxed ${
                 m.role === 'user'
                   ? 'bg-slate-900 text-white rounded-br-sm'
                   : 'bg-white border border-slate-200 text-slate-800 rounded-bl-sm shadow-sm'
@@ -147,23 +147,29 @@ export default function AiTutorPage() {
 
       {/* Input */}
       <form onSubmit={send} className="border-t border-slate-200 pt-3 pb-2 flex gap-2 shrink-0">
+        <label htmlFor="tutor-question" className="sr-only">Your question</label>
+        {/* Stays enabled while the tutor answers, so focus isn't lost and the
+            next question can be typed; send() ignores submits mid-answer. */}
         <input
+          id="tutor-question"
           value={input}
           onChange={(e) => setInput(e.target.value)}
           placeholder="Ask about any topic from your curriculum…"
-          disabled={sending}
-          className="flex-1 rounded-xl border border-slate-200 px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-violet-400"
+          enterKeyHint="send"
+          autoComplete="off"
+          className="flex-1 min-h-11 rounded-xl border border-slate-300 px-3 text-base sm:text-sm focus:outline-none focus:ring-2 focus:ring-violet-400"
         />
         <button
           type="submit"
-          disabled={sending || !input.trim()}
-          className="px-4 py-2.5 rounded-xl bg-violet-600 text-white text-sm font-medium hover:bg-violet-500 disabled:opacity-40 transition-colors"
+          disabled={sending}
+          aria-busy={sending || undefined}
+          className="min-h-11 px-4 rounded-xl bg-violet-700 text-white text-sm font-medium hover:bg-violet-800 disabled:opacity-50 transition-colors"
         >
-          Ask
+          {sending ? 'Answering…' : 'Ask'}
         </button>
       </form>
 
-      <p className="text-center text-xs text-slate-300 pb-1">
+      <p className="text-center text-xs text-slate-500 pb-1">
         Powered by Claude · Answers limited to school curriculum
       </p>
     </div>

@@ -3,6 +3,7 @@ import * as Sentry from '@sentry/nextjs';
 import type { Metadata, Viewport } from 'next';
 import { PostHogProvider } from '@/components/PostHogProvider';
 import { QueryProvider } from '@/components/QueryProvider';
+import { FeedbackProvider } from '@/components/ui/Feedback';
 
 export function generateMetadata(): Metadata {
   return {
@@ -32,7 +33,9 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       </head>
       <body>
         <PostHogProvider>
-          <QueryProvider>{children}</QueryProvider>
+          <QueryProvider>
+            <FeedbackProvider>{children}</FeedbackProvider>
+          </QueryProvider>
         </PostHogProvider>
       </body>
     </html>

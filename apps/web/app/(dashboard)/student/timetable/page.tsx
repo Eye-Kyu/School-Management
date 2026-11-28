@@ -33,12 +33,12 @@ export default async function StudentTimetablePage() {
         <BackButton href="/student" />
         <div>
           <h1 className="text-2xl font-semibold">My timetable</h1>
-          <p className="text-sm text-slate-500 mt-0.5">Weekly class schedule</p>
+          <p className="text-base sm:text-sm text-slate-500 mt-0.5">Weekly class schedule</p>
         </div>
       </div>
 
       {!classId ? (
-        <div className="bg-white border border-slate-200 rounded-xl px-5 py-10 text-center text-sm text-slate-400">
+        <div className="bg-white border border-slate-200 rounded-xl px-5 py-10 text-center text-base sm:text-sm text-slate-400">
           You haven't been assigned to a class yet.
         </div>
       ) : (
@@ -64,7 +64,7 @@ export default async function StudentTimetablePage() {
                       className={`px-3 py-3 border-r border-slate-100 last:border-r-0
                         ${d === today ? 'bg-indigo-50' : ''}`}>
                       {daySlots.length === 0 ? (
-                        <span className="text-slate-300 text-sm">—</span>
+                        <span className="text-slate-500 text-sm"><span aria-hidden="true">—</span><span className="sr-only">No lesson</span></span>
                       ) : (
                         <div className="space-y-2">
                           {daySlots.map((s: any) => (

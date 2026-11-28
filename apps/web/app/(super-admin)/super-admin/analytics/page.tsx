@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { apiFetch } from '@/lib/api';
 import StatCard from '../../StatCard';
+import { TableScroll } from '@/components/ui/TableScroll';
 
 type Growth = {
   days: number;
@@ -98,26 +99,28 @@ export default function AnalyticsPage() {
               </p>
             ) : (
               <div className="bg-white border border-slate-200 rounded-xl overflow-hidden">
-                <table className="w-full text-sm">
-                  <thead className="bg-slate-50 border-b border-slate-200">
-                    <tr>
-                      <th className="text-left px-4 py-2 font-medium text-slate-500 text-xs">Date</th>
-                      <th className="text-right px-4 py-2 font-medium text-slate-500 text-xs">New schools</th>
-                      <th className="text-right px-4 py-2 font-medium text-slate-500 text-xs">New users</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-slate-100">
-                    {[...new Set([...growth.schoolsByDay.map((d) => d.date), ...growth.usersByDay.map((d) => d.date)])]
-                      .sort()
-                      .map((date) => (
-                        <tr key={date}>
-                          <td className="px-4 py-2 text-slate-700">{date}</td>
-                          <td className="px-4 py-2 text-right text-slate-600">{growth.schoolsByDay.find((d) => d.date === date)?.count ?? 0}</td>
-                          <td className="px-4 py-2 text-right text-slate-600">{growth.usersByDay.find((d) => d.date === date)?.count ?? 0}</td>
-                        </tr>
-                      ))}
-                  </tbody>
-                </table>
+                <TableScroll label="Platform analytics">
+                  <table className="w-full text-sm">
+                    <thead className="bg-slate-50 border-b border-slate-200">
+                      <tr>
+                        <th className="text-left px-4 py-2 font-medium text-slate-500 text-xs">Date</th>
+                        <th className="text-right px-4 py-2 font-medium text-slate-500 text-xs">New schools</th>
+                        <th className="text-right px-4 py-2 font-medium text-slate-500 text-xs">New users</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-100">
+                      {[...new Set([...growth.schoolsByDay.map((d) => d.date), ...growth.usersByDay.map((d) => d.date)])]
+                        .sort()
+                        .map((date) => (
+                          <tr key={date}>
+                            <td className="px-4 py-2 text-slate-700">{date}</td>
+                            <td className="px-4 py-2 text-right text-slate-600">{growth.schoolsByDay.find((d) => d.date === date)?.count ?? 0}</td>
+                            <td className="px-4 py-2 text-right text-slate-600">{growth.usersByDay.find((d) => d.date === date)?.count ?? 0}</td>
+                          </tr>
+                        ))}
+                    </tbody>
+                  </table>
+                </TableScroll>
               </div>
             )}
           </>

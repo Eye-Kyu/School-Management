@@ -2,6 +2,7 @@ import { Injectable, ForbiddenException, NotFoundException, BadRequestException 
 import { randomUUID } from 'crypto';
 import { SupabaseService } from '../supabase/supabase.service';
 import { NotificationsService } from '../notifications/notifications.service';
+import { invalidateUserFeedCache } from '../notifications-aggregation/feed-cache';
 import type { SubmitAbsenceRequestInput, ReviewAbsenceRequestInput } from '@school-manager/types';
 
 type Me = { id: string; role: string; full_name: string; school_id: string };
@@ -90,6 +91,9 @@ export class AbsenceRequestsService {
     if (error || !updated || updated.length === 0) {
       throw new ForbiddenException("You don't have permission to review this request");
     }
+    // The request just left the reviewer's "awaiting your action" reminders;
+    // drop their cached feed so the nav badge clears now, not after the TTL.
+    invalidateUserFeedCache(me.id);
 
     await this.audit(client, accessToken, reqRow.school_id, input.action === 'APPROVE' ? 'absence.approve' : 'absence.deny', 'absence_request', requestId, {
       denial_reason: input.action === 'DENY' ? input.denialReason : undefined,

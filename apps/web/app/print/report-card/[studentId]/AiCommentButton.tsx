@@ -2,6 +2,8 @@
 
 import { useState } from 'react';
 import { apiFetch } from '@/lib/api';
+import { useToast } from '@/components/ui/Feedback';
+import { Icon } from '@/components/ui/Icon';
 
 export default function AiCommentButton({
   studentId,
@@ -16,6 +18,8 @@ export default function AiCommentButton({
   const [notes, setNotes] = useState('');
   const [expanded, setExpanded] = useState(false);
 
+  const toast = useToast();
+
   async function draft() {
     setLoading(true);
     try {
@@ -26,7 +30,7 @@ export default function AiCommentButton({
       onDraft(comment);
       setExpanded(false);
     } catch (err) {
-      alert(err instanceof Error ? err.message : 'AI draft failed');
+      toast.error(err instanceof Error ? err.message : 'AI draft failed');
     } finally {
       setLoading(false);
     }
@@ -38,14 +42,14 @@ export default function AiCommentButton({
         onClick={() => setExpanded(true)}
         style={{ fontSize: 11, padding: '4px 12px', borderRadius: 6, background: '#7c3aed', color: 'white', border: 'none', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 4 }}
       >
-        ✨ Draft with AI
+        <Icon name="sparkles" className="w-3 h-3 mr-1" />Draft with AI
       </button>
     );
   }
 
   return (
     <div style={{ border: '1px solid #ddd6fe', borderRadius: 8, padding: 12, background: '#faf5ff', marginBottom: 8 }}>
-      <p style={{ fontSize: 11, fontWeight: 'bold', color: '#7c3aed', marginBottom: 6 }}>✨ AI Comment Draft</p>
+      <p style={{ fontSize: 11, fontWeight: 'bold', color: '#7c3aed', marginBottom: 6 }}><Icon name="sparkles" className="w-3 h-3 mr-1" />AI Comment Draft</p>
       <textarea
         value={notes}
         onChange={(e) => setNotes(e.target.value)}
@@ -59,7 +63,7 @@ export default function AiCommentButton({
           disabled={loading}
           style={{ fontSize: 11, padding: '4px 14px', borderRadius: 6, background: loading ? '#c4b5fd' : '#7c3aed', color: 'white', border: 'none', cursor: loading ? 'not-allowed' : 'pointer' }}
         >
-          {loading ? 'Drafting…' : '✨ Generate draft'}
+          {loading ? 'Drafting…' : 'Generate draft'}
         </button>
         <button
           onClick={() => setExpanded(false)}

@@ -4,25 +4,46 @@ import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { apiFetch } from '@/lib/api';
 import { CreateTermInput } from '@school-manager/types';
+import { useToast } from '@/components/ui/Feedback';
+import { Field, inputClass } from '@/components/ui/Field';
+import { ErrorSummary } from '@/components/ui/ErrorSummary';
+import { Button } from '@/components/ui/Button';
+import { fieldErrors, type FieldErrors } from '@/lib/forms/fieldErrors';
 
 type TermRow = { id: string; name: string; start_date: string; end_date: string; is_current: boolean };
 
+const LABELS = { name: 'Name', startDate: 'Start date', endDate: 'End date' };
+const IDS = { name: 'term-name', startDate: 'term-start', endDate: 'term-end' };
+
+const formatDate = (d: string) =>
+  new Date(d).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
+
 export default function TermsClient({ initialTerms }: { initialTerms: TermRow[] }) {
   const router = useRouter();
+  const toast = useToast();
   const [terms, setTerms] = useState(initialTerms);
   const [showForm, setShowForm] = useState(false);
   const [name, setName] = useState('');
   const [startDate, setStartDate] = useState('');
   const [endDate, setEndDate] = useState('');
   const [isCurrent, setIsCurrent] = useState(false);
-  const [error, setError] = useState('');
+  const [errors, setErrors] = useState<FieldErrors>({});
+  const [serverError, setServerError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
 
   async function handleCreate(e: React.FormEvent) {
     e.preventDefault();
-    setError('');
+    setServerError(null);
     const result = CreateTermInput.safeParse({ name, startDate, endDate, isCurrent });
-    if (!result.success) { setError(result.error.issues[0]?.message ?? 'Invalid'); return; }
+    if (!result.success) {
+      setErrors(fieldErrors(result.error, {
+        name: 'Enter a name for the term, e.g. Term 1 2027',
+        startDate: 'Enter the date the term starts',
+        endDate: (issue) => (issue.code === 'custom' ? 'The end date must be after the start date' : 'Enter the date the term ends'),
+      }));
+      return;
+    }
+    setErrors({});
 
     setLoading(true);
     try {
@@ -35,9 +56,10 @@ export default function TermsClient({ initialTerms }: { initialTerms: TermRow[] 
         return [created, ...updated];
       });
       setShowForm(false); setName(''); setStartDate(''); setEndDate(''); setIsCurrent(false);
+      toast.success(`${created.name} created`);
       router.refresh();
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed');
+      setServerError(err instanceof Error ? err.message : 'Could not create the term. Please try again.');
     } finally { setLoading(false); }
   }
 
@@ -46,54 +68,48 @@ export default function TermsClient({ initialTerms }: { initialTerms: TermRow[] 
       await apiFetch(`/terms/${id}/set-current`, { method: 'PATCH' });
       setTerms((prev) => prev.map((t) => ({ ...t, is_current: t.id === id })));
       router.refresh();
-    } catch (err) { alert(err instanceof Error ? err.message : 'Failed'); }
+    } catch (err) { toast.error(err instanceof Error ? err.message : 'Failed'); }
   }
 
   return (
     <div className="space-y-4">
-      <button onClick={() => setShowForm((v) => !v)}
-        className="bg-slate-900 text-white px-4 py-2 rounded-md text-sm font-medium hover:bg-slate-700">
+      <Button
+        variant={showForm ? 'secondary' : 'primary'}
+        aria-expanded={showForm}
+        onClick={() => { setShowForm((v) => !v); setErrors({}); setServerError(null); }}
+      >
         {showForm ? 'Cancel' : '+ Add term'}
-      </button>
+      </Button>
 
       {showForm && (
-        <form onSubmit={handleCreate} className="bg-white border border-slate-200 rounded-lg p-5 space-y-4 max-w-md">
-          {error && <p className="text-sm text-red-600">{error}</p>}
-          <div>
-            <label className="block text-sm font-medium text-slate-700">Name</label>
-            <input value={name} onChange={(e) => setName(e.target.value)} required placeholder="Term 2 2026"
-              className="mt-1 block w-full rounded-md border border-slate-300 px-3 py-2 text-sm" />
+        <form onSubmit={handleCreate} noValidate className="bg-white border border-slate-200 rounded-lg p-5 space-y-4 max-w-md">
+          <ErrorSummary errors={errors} labels={LABELS} ids={IDS} message={serverError} />
+          <Field id={IDS.name} label={LABELS.name} error={errors.name} required>
+            {(p) => <input {...p} value={name} onChange={(e) => setName(e.target.value)} placeholder="Term 2 2026" className={inputClass} />}
+          </Field>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <Field id={IDS.startDate} label={LABELS.startDate} error={errors.startDate} required>
+              {(p) => <input {...p} type="date" value={startDate} onChange={(e) => setStartDate(e.target.value)} className={inputClass} />}
+            </Field>
+            <Field id={IDS.endDate} label={LABELS.endDate} error={errors.endDate} required>
+              {(p) => <input {...p} type="date" value={endDate} onChange={(e) => setEndDate(e.target.value)} className={inputClass} />}
+            </Field>
           </div>
-          <div className="grid grid-cols-2 gap-3">
-            <div>
-              <label className="block text-sm font-medium text-slate-700">Start date</label>
-              <input type="date" value={startDate} onChange={(e) => setStartDate(e.target.value)} required
-                className="mt-1 block w-full rounded-md border border-slate-300 px-3 py-2 text-sm" />
-            </div>
-            <div>
-              <label className="block text-sm font-medium text-slate-700">End date</label>
-              <input type="date" value={endDate} onChange={(e) => setEndDate(e.target.value)} required
-                className="mt-1 block w-full rounded-md border border-slate-300 px-3 py-2 text-sm" />
-            </div>
-          </div>
-          <label className="flex items-center gap-2 text-sm">
-            <input type="checkbox" checked={isCurrent} onChange={(e) => setIsCurrent(e.target.checked)}
-              className="rounded" />
+          <label htmlFor="term-current" className="flex items-center gap-2 text-sm min-h-10">
+            <input id="term-current" type="checkbox" checked={isCurrent} onChange={(e) => setIsCurrent(e.target.checked)}
+              className="w-4 h-4 rounded" />
             Set as current term
           </label>
-          <button type="submit" disabled={loading}
-            className="bg-slate-900 text-white px-4 py-2 rounded-md text-sm disabled:opacity-50">
-            {loading ? 'Creating…' : 'Create term'}
-          </button>
+          <Button type="submit" loading={loading} loadingText="Creating…">Create term</Button>
         </form>
       )}
 
       {terms.length === 0 ? (
-        <p className="text-sm text-slate-500">No terms yet.</p>
+        <p className="text-sm text-slate-600">No terms yet.</p>
       ) : (
         <div className="bg-white border border-slate-200 rounded-lg divide-y divide-slate-100">
           {terms.map((t) => (
-            <div key={t.id} className="flex items-center justify-between px-5 py-3">
+            <div key={t.id} className="flex items-center justify-between gap-4 px-5 py-3">
               <div>
                 <p className="font-medium text-sm flex items-center gap-2">
                   {t.name}
@@ -101,13 +117,14 @@ export default function TermsClient({ initialTerms }: { initialTerms: TermRow[] 
                     <span className="text-xs bg-green-100 text-green-700 px-1.5 py-0.5 rounded">current</span>
                   )}
                 </p>
-                <p className="text-xs text-slate-500">{t.start_date} → {t.end_date}</p>
+                <p className="text-xs text-slate-600">
+                  {formatDate(t.start_date)} to {formatDate(t.end_date)}
+                </p>
               </div>
               {!t.is_current && (
-                <button onClick={() => handleSetCurrent(t.id)}
-                  className="text-xs text-slate-400 hover:text-slate-900 transition-colors">
+                <Button variant="ghost" size="sm" onClick={() => handleSetCurrent(t.id)}>
                   Set current
-                </button>
+                </Button>
               )}
             </div>
           ))}

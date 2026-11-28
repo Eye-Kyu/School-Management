@@ -4,6 +4,7 @@ import { createClient } from '@/lib/supabase/server';
 import { assignLetterGrade, calculateStudentTermAverage } from '@school-manager/types';
 import { fetchStudentTermAverage } from '@/lib/grading/fetchStudentTermAverage';
 import { PrintButton } from './PrintButton';
+import { TableScroll } from '@/components/ui/TableScroll';
 
 export default async function ReportCardPage({
   params,
@@ -170,60 +171,62 @@ export default async function ReportCardPage({
                     <span className="text-xs text-slate-400 font-mono">{group.subjectCode}</span>
                   </div>
 
-                  <table className="w-full text-sm">
-                    <thead>
-                      <tr className="text-xs text-slate-500 border-b border-slate-100">
-                        <th className="text-left px-4 py-2 font-medium">Assessment</th>
-                        <th className="text-left px-4 py-2 font-medium">Date</th>
-                        <th className="text-right px-4 py-2 font-medium">Marks</th>
-                        <th className="text-right px-4 py-2 font-medium">Out of</th>
-                        <th className="text-right px-4 py-2 font-medium">%</th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-slate-50">
-                      {group.rows.map((row: any) => {
-                        const a = row.assessment;
-                        const m = row.marks_obtained;
-                        const p = m != null ? Math.round((Number(m) / a.max_marks) * 100) : null;
-                        return (
-                          <tr key={row.id}>
-                            <td className="px-4 py-2 text-slate-700">{a.name}</td>
-                            <td className="px-4 py-2 text-slate-500">
-                              {a.assessment_date
-                                ? new Date(a.assessment_date).toLocaleDateString('en-GB')
-                                : '—'}
-                            </td>
-                            <td className="px-4 py-2 text-right font-medium text-slate-800">
-                              {m != null ? Number(m) : '—'}
-                            </td>
-                            <td className="px-4 py-2 text-right text-slate-500">{a.max_marks}</td>
-                            <td className="px-4 py-2 text-right text-slate-600">
-                              {p != null ? `${p}%` : '—'}
-                            </td>
-                          </tr>
-                        );
-                      })}
-                    </tbody>
-                    {/* Subject total row */}
-                    <tfoot>
-                      <tr className="bg-slate-50 border-t border-slate-200 font-semibold">
-                        <td className="px-4 py-2 text-slate-700" colSpan={2}>Subject Total</td>
-                        <td className="px-4 py-2 text-right text-slate-800">{subjectMarks}</td>
-                        <td className="px-4 py-2 text-right text-slate-600">{subjectMax}</td>
-                        <td className="px-4 py-2 text-right">
-                          {subjectPct != null ? (
-                            <span className={
-                              subjectPct >= 70 ? 'text-emerald-700' :
-                              subjectPct >= 50 ? 'text-amber-700' :
-                              'text-rose-700'
-                            }>
-                              {subjectPct}% &nbsp;<span className="font-bold">{grade}</span>
-                            </span>
-                          ) : '—'}
-                        </td>
-                      </tr>
-                    </tfoot>
-                  </table>
+                  <TableScroll label="Report card results">
+                    <table className="w-full text-sm">
+                      <thead>
+                        <tr className="text-xs text-slate-500 border-b border-slate-100">
+                          <th className="text-left px-4 py-2 font-medium">Assessment</th>
+                          <th className="text-left px-4 py-2 font-medium">Date</th>
+                          <th className="text-right px-4 py-2 font-medium">Marks</th>
+                          <th className="text-right px-4 py-2 font-medium">Out of</th>
+                          <th className="text-right px-4 py-2 font-medium">%</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-slate-50">
+                        {group.rows.map((row: any) => {
+                          const a = row.assessment;
+                          const m = row.marks_obtained;
+                          const p = m != null ? Math.round((Number(m) / a.max_marks) * 100) : null;
+                          return (
+                            <tr key={row.id}>
+                              <td className="px-4 py-2 text-slate-700">{a.name}</td>
+                              <td className="px-4 py-2 text-slate-500">
+                                {a.assessment_date
+                                  ? new Date(a.assessment_date).toLocaleDateString('en-GB')
+                                  : '—'}
+                              </td>
+                              <td className="px-4 py-2 text-right font-medium text-slate-800">
+                                {m != null ? Number(m) : '—'}
+                              </td>
+                              <td className="px-4 py-2 text-right text-slate-500">{a.max_marks}</td>
+                              <td className="px-4 py-2 text-right text-slate-600">
+                                {p != null ? `${p}%` : '—'}
+                              </td>
+                            </tr>
+                          );
+                        })}
+                      </tbody>
+                      {/* Subject total row */}
+                      <tfoot>
+                        <tr className="bg-slate-50 border-t border-slate-200 font-semibold">
+                          <td className="px-4 py-2 text-slate-700" colSpan={2}>Subject Total</td>
+                          <td className="px-4 py-2 text-right text-slate-800">{subjectMarks}</td>
+                          <td className="px-4 py-2 text-right text-slate-600">{subjectMax}</td>
+                          <td className="px-4 py-2 text-right">
+                            {subjectPct != null ? (
+                              <span className={
+                                subjectPct >= 70 ? 'text-emerald-700' :
+                                subjectPct >= 50 ? 'text-amber-700' :
+                                'text-rose-700'
+                              }>
+                                {subjectPct}% &nbsp;<span className="font-bold">{grade}</span>
+                              </span>
+                            ) : '—'}
+                          </td>
+                        </tr>
+                      </tfoot>
+                    </table>
+                  </TableScroll>
                 </div>
               );
             })

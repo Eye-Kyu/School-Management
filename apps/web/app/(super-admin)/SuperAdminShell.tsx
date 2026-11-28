@@ -24,6 +24,9 @@ import {
   type PrivilegedAccessGrant,
 } from '@/lib/privilegedAccess';
 import type { PlatformPermission } from '@school-manager/types';
+import { useConfirm } from '@/components/ui/Feedback';
+import { Icon } from '@/components/ui/Icon';
+import { useEscapeKey } from '@/lib/hooks/useEscapeKey';
 
 type NavItem = { href: string; label: string; permissionKey?: PlatformPermission };
 type NavGroup = { heading: string; items: NavItem[] };
@@ -86,6 +89,7 @@ export default function SuperAdminShell({
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const { hasPermission } = usePlatformPermissions();
   const close = () => setSidebarOpen(false);
+  useEscapeKey(sidebarOpen, close);
 
   const [activeGrant, setActiveGrant] = useState<PrivilegedAccessGrant | null>(null);
   const [endingGrant, setEndingGrant] = useState(false);
@@ -110,9 +114,11 @@ export default function SuperAdminShell({
     };
   }, [loadActiveGrant]);
 
+  const confirm = useConfirm();
+
   async function endSession() {
     if (!activeGrant) return;
-    if (!confirm('End this privileged access session now?')) return;
+    if (!(await confirm({ title: 'End this privileged access session now?', confirmLabel: 'End session', tone: 'danger' }))) return;
     setEndingGrant(true);
     try {
       await apiFetch(`/super-admin/privileged-access/grants/${activeGrant.id}/end`, { method: 'POST' });
@@ -140,10 +146,16 @@ export default function SuperAdminShell({
 
   return (
     <div className="min-h-screen bg-slate-50 flex flex-col">
+      <a
+        href="#main"
+        className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-[70] focus:rounded-lg focus:bg-white focus:px-4 focus:py-2 focus:text-sm focus:font-medium focus:text-slate-900 focus:shadow-lg focus:outline focus:outline-2 focus:outline-slate-900"
+      >
+        Skip to content
+      </a>
       {activeGrant && (
         <div className="h-9 bg-amber-500 text-amber-950 sticky top-0 z-40 flex items-center justify-between gap-3 px-4 text-xs font-semibold shrink-0">
           <span className="truncate">
-            ⚠ PRIVILEGED PLATFORM ACCESS — Viewing{' '}
+            <Icon name="alert" className="w-3.5 h-3.5 mr-1" />PRIVILEGED PLATFORM ACCESS — Viewing{' '}
             <Link href={`/super-admin/privileged-access/${activeGrant.id}`} className="underline">
               {activeGrant.schoolName ?? 'a school'}
             </Link>{' '}
@@ -224,7 +236,7 @@ export default function SuperAdminShell({
           </div>
         </aside>
 
-        <main className="flex-1 min-w-0 p-6">{children}</main>
+        <main id="main" tabIndex={-1} className="flex-1 min-w-0 p-6 focus:outline-none">{children}</main>
       </div>
     </div>
   );

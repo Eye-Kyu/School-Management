@@ -2,6 +2,7 @@ import { createClient } from '@/lib/supabase/server';
 import BackButton from '@/components/BackButton';
 import Link from 'next/link';
 import PaybillDashboard from './PaybillDashboard';
+import { TableScroll } from '@/components/ui/TableScroll';
 
 function fmt(n: number) { return `KES ${n.toLocaleString()}`; }
 
@@ -84,41 +85,43 @@ export default async function AdminPaymentsPage({ searchParams }: { searchParams
         <div className="rounded-xl border border-dashed border-slate-200 bg-white p-10 text-center text-sm text-slate-400">No payments found.</div>
       ) : (
         <div className="bg-white border border-slate-200 rounded-xl overflow-hidden">
-          <table className="w-full text-sm">
-            <thead className="bg-slate-50 text-xs text-slate-500 uppercase">
-              <tr>
-                <th className="px-4 py-2 text-left font-medium">Student</th>
-                <th className="px-4 py-2 text-left font-medium">Parent</th>
-                <th className="px-4 py-2 text-right font-medium">Amount</th>
-                <th className="px-4 py-2 text-center font-medium">Status</th>
-                <th className="px-4 py-2 text-right font-medium">Date</th>
-                <th className="px-4 py-2 text-center font-medium">Receipt</th>
-              </tr>
-            </thead>
-            <tbody>
-              {filtered.map((r, i) => (
-                <tr key={r.id} className={`border-t border-slate-100 ${i % 2 ? 'bg-slate-50/40' : ''}`}>
-                  <td className="px-4 py-2.5">
-                    <p className="font-medium text-slate-800">{((r.student as any)?.user as any)?.full_name ?? '—'}</p>
-                    <p className="text-xs text-slate-400">{(r.student as any)?.admission_no}</p>
-                  </td>
-                  <td className="px-4 py-2.5 text-slate-600">{(r.parent as any)?.full_name ?? '—'}</td>
-                  <td className="px-4 py-2.5 text-right font-semibold text-slate-800">{r.currency} {Number(r.amount).toLocaleString()}</td>
-                  <td className="px-4 py-2.5 text-center">
-                    <span className={`text-xs font-semibold px-2 py-0.5 rounded-full ${STATUS_STYLE[r.status] ?? 'bg-slate-100 text-slate-500'}`}>{r.status}</span>
-                  </td>
-                  <td className="px-4 py-2.5 text-right text-xs text-slate-400">
-                    {new Date(r.created_at).toLocaleString('en-KE', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', hour12: true })}
-                  </td>
-                  <td className="px-4 py-2.5 text-center">
-                    {r.status === 'SUCCESS' && (
-                      <Link href={`/print/receipt/${r.id}`} target="_blank" className="text-xs text-blue-600 hover:underline">View</Link>
-                    )}
-                  </td>
+          <TableScroll label="Payments">
+            <table className="w-full text-sm">
+              <thead className="bg-slate-50 text-xs text-slate-500 uppercase">
+                <tr>
+                  <th className="px-4 py-2 text-left font-medium">Student</th>
+                  <th className="px-4 py-2 text-left font-medium">Parent</th>
+                  <th className="px-4 py-2 text-right font-medium">Amount</th>
+                  <th className="px-4 py-2 text-center font-medium">Status</th>
+                  <th className="px-4 py-2 text-right font-medium">Date</th>
+                  <th className="px-4 py-2 text-center font-medium">Receipt</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
+              </thead>
+              <tbody>
+                {filtered.map((r, i) => (
+                  <tr key={r.id} className={`border-t border-slate-100 ${i % 2 ? 'bg-slate-50/40' : ''}`}>
+                    <td className="px-4 py-2.5">
+                      <p className="font-medium text-slate-800">{((r.student as any)?.user as any)?.full_name ?? '—'}</p>
+                      <p className="text-xs text-slate-400">{(r.student as any)?.admission_no}</p>
+                    </td>
+                    <td className="px-4 py-2.5 text-slate-600">{(r.parent as any)?.full_name ?? '—'}</td>
+                    <td className="px-4 py-2.5 text-right font-semibold text-slate-800">{r.currency} {Number(r.amount).toLocaleString()}</td>
+                    <td className="px-4 py-2.5 text-center">
+                      <span className={`text-xs font-semibold px-2 py-0.5 rounded-full ${STATUS_STYLE[r.status] ?? 'bg-slate-100 text-slate-500'}`}>{r.status}</span>
+                    </td>
+                    <td className="px-4 py-2.5 text-right text-xs text-slate-400">
+                      {new Date(r.created_at).toLocaleString('en-KE', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', hour12: true })}
+                    </td>
+                    <td className="px-4 py-2.5 text-center">
+                      {r.status === 'SUCCESS' && (
+                        <Link href={`/print/receipt/${r.id}`} target="_blank" className="text-xs text-blue-600 hover:underline">View</Link>
+                      )}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </TableScroll>
         </div>
       )}
 

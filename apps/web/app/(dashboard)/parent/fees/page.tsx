@@ -43,7 +43,7 @@ export default async function ParentFeesPage() {
         <BackButton href="/parent" />
         <div>
           <h1 className="text-2xl font-semibold">Fee balances</h1>
-          <p className="text-sm text-slate-500 mt-0.5">Outstanding school fees for your children.</p>
+          <p className="text-base sm:text-sm text-slate-500 mt-0.5">Outstanding school fees for your children.</p>
         </div>
       </div>
 

@@ -2,6 +2,7 @@ import { createClient } from '@/lib/supabase/server';
 import BackButton from '@/components/BackButton';
 import { fetchAttendanceData } from '@/lib/attendance/fetchAttendanceData';
 import { calculateAttendanceRate } from '@school-manager/types';
+import { TableScroll } from '@/components/ui/TableScroll';
 
 const STATUS_STYLE: Record<string, string> = {
   PRESENT: 'bg-emerald-100 text-emerald-700',
@@ -72,7 +73,7 @@ export default async function StudentAttendancePage() {
         <BackButton href="/student" />
         <div>
           <h1 className="text-2xl font-semibold">My attendance</h1>
-          <p className="text-sm text-slate-500 mt-0.5">
+          <p className="text-base sm:text-sm text-slate-500 mt-0.5">
             {currentTerm ? currentTerm.name : 'All records'}
           </p>
         </div>
@@ -100,7 +101,7 @@ export default async function StudentAttendancePage() {
       {rate !== null && (
         <div className="bg-white border border-slate-200 rounded-xl p-5">
           <div className="flex items-center justify-between mb-2">
-            <span className="text-sm font-medium text-slate-700">Attendance rate</span>
+            <span className="text-base sm:text-sm font-medium text-slate-700">Attendance rate</span>
             <span className={`text-lg font-bold ${rate >= 80 ? 'text-emerald-600' : rate >= 60 ? 'text-amber-600' : 'text-rose-600'}`}>
               {rate}%
             </span>
@@ -116,35 +117,37 @@ export default async function StudentAttendancePage() {
       )}
 
       {(records ?? []).length === 0 ? (
-        <div className="bg-white border border-slate-200 rounded-xl px-5 py-10 text-center text-sm text-slate-400">
+        <div className="bg-white border border-slate-200 rounded-xl px-5 py-10 text-center text-base sm:text-sm text-slate-400">
           No attendance records yet.
         </div>
       ) : (
         <div className="bg-white border border-slate-200 rounded-xl overflow-hidden">
-          <table className="w-full text-sm">
-            <thead className="bg-slate-50 border-b border-slate-200">
-              <tr>
-                <th className="px-4 py-2.5 text-left text-xs font-semibold text-slate-500">Date</th>
-                <th className="px-4 py-2.5 text-left text-xs font-semibold text-slate-500">Status</th>
-                <th className="px-4 py-2.5 text-left text-xs font-semibold text-slate-500">Note</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-100">
-              {(records ?? []).map((r) => (
-                <tr key={r.id} className="hover:bg-slate-50">
-                  <td className="px-4 py-2.5 font-medium">
-                    {new Date(r.date).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' })}
-                  </td>
-                  <td className="px-4 py-2.5">
-                    <span className={`inline-flex px-2 py-0.5 rounded-full text-xs font-medium ${STATUS_STYLE[r.status] ?? ''}`}>
-                      {r.status.charAt(0) + r.status.slice(1).toLowerCase()}
-                    </span>
-                  </td>
-                  <td className="px-4 py-2.5 text-slate-400 text-xs">{r.note ?? '—'}</td>
+          <TableScroll label="Attendance record">
+            <table className="w-full text-sm">
+              <thead className="bg-slate-50 border-b border-slate-200">
+                <tr>
+                  <th className="px-4 py-2.5 text-left text-xs font-semibold text-slate-500">Date</th>
+                  <th className="px-4 py-2.5 text-left text-xs font-semibold text-slate-500">Status</th>
+                  <th className="px-4 py-2.5 text-left text-xs font-semibold text-slate-500">Note</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
+              </thead>
+              <tbody className="divide-y divide-slate-100">
+                {(records ?? []).map((r) => (
+                  <tr key={r.id} className="hover:bg-slate-50">
+                    <td className="px-4 py-2.5 font-medium">
+                      {new Date(r.date).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' })}
+                    </td>
+                    <td className="px-4 py-2.5">
+                      <span className={`inline-flex px-2 py-0.5 rounded-full text-xs font-medium ${STATUS_STYLE[r.status] ?? ''}`}>
+                        {r.status.charAt(0) + r.status.slice(1).toLowerCase()}
+                      </span>
+                    </td>
+                    <td className="px-4 py-2.5 text-slate-400 text-xs">{r.note ?? '—'}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </TableScroll>
         </div>
       )}
     </div>

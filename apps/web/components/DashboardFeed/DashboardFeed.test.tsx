@@ -132,3 +132,21 @@ describe('DashboardFeed', () => {
     expect(raw && JSON.parse(raw).density).toBe('compact');
   });
 });
+
+describe('DashboardFeed read state', () => {
+  it('opening an unread alert marks it read', async () => {
+    apiFetchMock.mockImplementation((path: string) =>
+      path === '/dashboard-feed' ? Promise.resolve(adminFixture()) : Promise.resolve({}));
+    renderWithClient(<DashboardFeed userId="admin-1" role="ADMIN" />);
+    fireEvent.click(await screen.findByRole('link', { name: /Unread: School closed Friday/ }));
+    await waitFor(() => expect(apiFetchMock).toHaveBeenCalledWith('/dashboard-feed/read', { method: 'PATCH', body: JSON.stringify({ ids: ['n1'] }) }));
+  });
+
+  it('opening an already-read alert or a reminder sends nothing', async () => {
+    apiFetchMock.mockImplementation((path: string) =>
+      path === '/dashboard-feed' ? Promise.resolve(adminFixture()) : Promise.resolve({}));
+    renderWithClient(<DashboardFeed userId="admin-1" role="ADMIN" />);
+    fireEvent.click(await screen.findByRole('link', { name: /Field trip consent/ }));
+    expect(apiFetchMock).not.toHaveBeenCalledWith('/dashboard-feed/read', expect.anything());
+  });
+});

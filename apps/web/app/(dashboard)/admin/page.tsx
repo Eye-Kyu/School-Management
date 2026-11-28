@@ -3,6 +3,7 @@ import { createClient } from '@/lib/supabase/server';
 import UpcomingEvents from '@/components/UpcomingEvents';
 import { DashboardFeed } from '@/components/DashboardFeed/DashboardFeed';
 import DeniedBanner from '@/components/DeniedBanner';
+import { fetchSetupSteps } from '@/lib/setup/fetchSetupSteps';
 
 type StatCard = {
   label: string;
@@ -32,6 +33,7 @@ export default async function AdminHomePage({
     { count: parentCount },
     { data: feeData },
     { data: events },
+    setupSteps,
   ] = await Promise.all([
     supabase.from('classes').select('*', { count: 'exact', head: true }).eq('is_active', true),
     supabase.from('teachers').select('*', { count: 'exact', head: true }),
@@ -45,6 +47,7 @@ export default async function AdminHomePage({
       .lte('starts_at', in30Days)
       .order('starts_at')
       .limit(10),
+    fetchSetupSteps(supabase),
   ]);
 
   const totalOutstanding = (feeData ?? []).reduce(
@@ -82,19 +85,12 @@ export default async function AdminHomePage({
     },
   ];
 
-  const setupLinks = [
-    { href: '/admin/terms',         label: 'Terms',         desc: 'Create the current academic term' },
-    { href: '/admin/classes',       label: 'Classes',       desc: 'Add grade levels and streams' },
-    { href: '/admin/subjects',      label: 'Subjects',      desc: 'Define subjects and assign teachers' },
-    { href: '/admin/teachers',      label: 'Teachers',      desc: 'Create teacher accounts' },
-    { href: '/admin/students',      label: 'Students',      desc: 'Enrol students and link to classes' },
-    { href: '/admin/parents',       label: 'Parents',       desc: 'Create parent accounts and link children' },
-    { href: '/admin/timetable',     label: 'Timetable',     desc: 'Build the weekly class schedule' },
-    { href: '/admin/fees',          label: 'Fee arrears',   desc: 'Import, record payments, view balances' },
-    { href: '/admin/attendance',    label: 'Attendance',    desc: 'Export attendance records as CSV' },
-    { href: '/admin/announcements', label: 'Announcements', desc: 'Post notices to staff and students' },
-    { href: '/teacher/assessments', label: 'Assessments',   desc: 'View all assessments and grades' },
-  ];
+  // Setup progress replaces the old static link list (which repeated the
+  // sidebar). Shown only until every step is done.
+  const setupDone = setupSteps.filter((st) => st.done).length;
+  const setupTotal = setupSteps.length;
+  const setupComplete = setupDone === setupTotal;
+  const nextSteps = setupSteps.filter((st) => !st.done).slice(0, 3);
 
   return (
     <div className="space-y-10">
@@ -117,7 +113,7 @@ export default async function AdminHomePage({
         </div>
       </section>
 
-      <div className="grid gap-10 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
+      <div className={setupComplete ? '' : 'grid gap-10 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]'}>
         {/* What's new for you — replaces the old separate announcements +
             platform-messages widgets with one unified feed. */}
         {userRow && (
@@ -127,18 +123,36 @@ export default async function AdminHomePage({
           </section>
         )}
 
-        {/* Setup, as an index */}
-        <section aria-labelledby="setup-heading">
-          <h2 id="setup-heading" className="text-lg font-semibold mb-2">School setup</h2>
-          <nav aria-labelledby="setup-heading">
-            {setupLinks.map((link) => (
-              <Link key={link.href} href={link.href} className="index-link">
-                <span className="font-semibold text-sm">{link.label}</span>
-                <span className="text-sm text-slate-600">{link.desc}</span>
-              </Link>
-            ))}
-          </nav>
-        </section>
+        {/* Setup progress, until the school is fully set up */}
+        {!setupComplete && (
+          <section aria-labelledby="setup-heading">
+            <div className="flex items-baseline justify-between gap-3 mb-2">
+              <h2 id="setup-heading" className="text-lg font-semibold">School setup</h2>
+              <span className="text-sm text-slate-600 tabular">{setupDone} of {setupTotal} done</span>
+            </div>
+            <div
+              className="h-2 bg-slate-100 rounded-full overflow-hidden mb-4"
+              role="progressbar"
+              aria-valuemin={0}
+              aria-valuemax={setupTotal}
+              aria-valuenow={setupDone}
+              aria-label="Setup progress"
+            >
+              <div className="h-full bg-slate-800 rounded-full" style={{ width: `${Math.round((setupDone / setupTotal) * 100)}%` }} />
+            </div>
+            <nav aria-label="Next setup steps">
+              {nextSteps.map((st) => (
+                <Link key={st.href} href={st.href} className="index-link">
+                  <span className="font-semibold text-sm">{st.label}</span>
+                  <span className="text-sm text-slate-600">{st.description}</span>
+                </Link>
+              ))}
+            </nav>
+            <Link href="/admin/setup" className="inline-block mt-3 text-sm font-medium text-slate-700 underline underline-offset-4 hover:text-slate-900">
+              See the full checklist
+            </Link>
+          </section>
+        )}
       </div>
 
       <UpcomingEvents events={(events ?? []) as any[]} />

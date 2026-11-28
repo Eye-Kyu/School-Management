@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { cn } from '@school-manager/ui';
 import {
-  useDashboardFeed, useMarkFeedItemsRead, useMarkConversationRead, useMarkAllFeedRead,
+  useDashboardFeed, useMarkFeedItemsRead, useMarkConversationRead, useMarkAllFeedRead, useMarkOpened,
 } from '@/lib/hooks/useDashboardFeed';
 import { useDashboardFeedPrefs, type FeedFilter } from '@/lib/hooks/useDashboardFeedPrefs';
 import { toFeedEntries, type FeedEntry } from '@/lib/dashboardFeed/types';
@@ -25,6 +25,7 @@ export function DashboardFeed({ userId, role }: { userId: string; role: string }
   const markItemsRead = useMarkFeedItemsRead();
   const markConversationRead = useMarkConversationRead();
   const markAllRead = useMarkAllFeedRead();
+  const markOpened = useMarkOpened();
   const [showMoreRead, setShowMoreRead] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const menuButtonRef = useRef<HTMLButtonElement>(null);
@@ -166,7 +167,7 @@ export function DashboardFeed({ userId, role }: { userId: string; role: string }
       ) : (
         <div className={cn('space-y-2', density === 'compact' && 'space-y-1.5')}>
           {visible.map((entry) => (
-            <FeedCard key={entry.id} entry={entry} density={density} onMarkRead={handleMarkRead} />
+            <FeedCard key={entry.id} entry={entry} density={density} onMarkRead={handleMarkRead} onOpen={markOpened} />
           ))}
           {hasMoreRead && (
             <button

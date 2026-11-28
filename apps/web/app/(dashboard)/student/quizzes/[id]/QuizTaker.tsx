@@ -1,9 +1,10 @@
 'use client';
 
 import { useEffect, useRef, useState, useCallback } from 'react';
-import { useRouter } from 'next/navigation';
 import { createClient } from '@/lib/supabase/client';
 import posthog from 'posthog-js';
+import { Icon } from '@/components/ui/Icon';
+import { Button } from '@/components/ui/Button';
 
 type Option = { id: string; text: string };
 type Question = {
@@ -34,7 +35,6 @@ export default function QuizTaker({
   existingAttempt: { answers?: Record<string, string>; started_at?: string } | null;
 }) {
   const supabase = createClient();
-  const router = useRouter();
 
   const questions = useRef<Question[]>(
     quiz.shuffle_questions ? shuffle(rawQuestions) : rawQuestions,
@@ -171,10 +171,9 @@ export default function QuizTaker({
             {saCount > 0 && <> {saCount} short-answer question{saCount > 1 ? 's' : ''} will be reviewed by your teacher.</>}
           </p>
         </div>
-        <button onClick={() => router.push('/student/quizzes')}
-          className="px-6 py-2.5 rounded-lg bg-slate-900 text-white font-medium hover:bg-slate-700">
+        <Button href="/student/quizzes">
           Back to quizzes
-        </button>
+        </Button>
       </div>
     );
   }
@@ -190,10 +189,9 @@ export default function QuizTaker({
             You had answered {answeredCount} of {questions.length} question{questions.length !== 1 ? 's' : ''} before the deadline, but the attempt was never submitted.
           </p>
         )}
-        <button onClick={() => router.push('/student/quizzes')}
-          className="px-6 py-2.5 rounded-lg bg-slate-900 text-white font-medium hover:bg-slate-700">
+        <Button href="/student/quizzes">
           Back to quizzes
-        </button>
+        </Button>
       </div>
     );
   }
@@ -234,9 +232,9 @@ export default function QuizTaker({
 
       {/* Tab blur warning */}
       {showBlurWarning && (
-        <div className="bg-amber-50 border border-amber-200 rounded-xl px-4 py-3 text-sm text-amber-800 flex items-center justify-between">
-          <span>⚠ You left the quiz window ({tabBlurs} time{tabBlurs !== 1 ? 's' : ''}). This is recorded.</span>
-          <button onClick={() => setShowBlurWarning(false)} className="text-amber-500 ml-4">✕</button>
+        <div className="bg-amber-50 border border-amber-200 rounded-xl px-4 py-3 text-base sm:text-sm text-amber-800 flex items-center justify-between">
+          <span><Icon name="alert" className="w-4 h-4 mr-1" />You left the quiz window ({tabBlurs} time{tabBlurs !== 1 ? 's' : ''}). This is recorded.</span>
+          <button onClick={() => setShowBlurWarning(false)} aria-label="Dismiss warning" className="-my-2 ml-4 p-2 rounded-lg text-amber-800 hover:bg-amber-100"><Icon name="x" /></button>
         </div>
       )}
 
@@ -256,7 +254,7 @@ export default function QuizTaker({
           <div className="space-y-2 ml-10">
             {q.options.map((opt) => (
               <button key={opt.id} onClick={() => setAnswer(q.id, opt.id)}
-                className={`w-full text-left px-4 py-3 rounded-xl border text-sm transition-all ${
+                className={`w-full text-left px-4 py-3 rounded-xl border text-base sm:text-sm transition-all ${
                   answers[q.id] === opt.id
                     ? 'border-slate-900 bg-slate-900 text-white'
                     : 'border-slate-200 hover:border-slate-400 text-slate-700'
@@ -273,17 +271,16 @@ export default function QuizTaker({
             onChange={(e) => setAnswer(q.id, e.target.value)}
             rows={4} maxLength={2000}
             placeholder="Type your answer here…"
-            className="ml-10 w-[calc(100%-2.5rem)] rounded-xl border border-slate-200 px-4 py-3 text-sm resize-none focus:outline-none focus:ring-2 focus:ring-slate-400"
+            className="ml-10 w-[calc(100%-2.5rem)] rounded-xl border border-slate-200 px-4 py-3 text-base sm:text-sm resize-none focus:outline-none focus:ring-2 focus:ring-slate-400"
           />
         )}
       </div>
 
       {/* Navigation */}
       <div className="flex items-center gap-2">
-        <button onClick={() => setCurrent((n) => Math.max(0, n - 1))} disabled={current === 0}
-          className="px-4 py-2 rounded-lg border border-slate-200 text-sm text-slate-600 hover:bg-slate-50 disabled:opacity-40">
-          ← Prev
-        </button>
+        <Button variant="secondary" onClick={() => setCurrent((n) => Math.max(0, n - 1))} disabled={current === 0}>
+          <span aria-hidden="true">←</span> Previous
+        </Button>
 
         {/* Question dots */}
         <div className="flex-1 flex gap-1 flex-wrap justify-center">
@@ -300,15 +297,13 @@ export default function QuizTaker({
         </div>
 
         {current < questions.length - 1 ? (
-          <button onClick={() => setCurrent((n) => Math.min(questions.length - 1, n + 1))}
-            className="px-4 py-2 rounded-lg border border-slate-200 text-sm text-slate-600 hover:bg-slate-50">
-            Next →
-          </button>
+          <Button variant="secondary" onClick={() => setCurrent((n) => Math.min(questions.length - 1, n + 1))}>
+            Next <span aria-hidden="true">→</span>
+          </Button>
         ) : (
-          <button onClick={handleSubmit} disabled={submitting}
-            className="px-5 py-2 rounded-lg bg-emerald-600 text-white text-sm font-semibold hover:bg-emerald-500 disabled:opacity-50">
-            {submitting ? 'Submitting…' : 'Submit quiz'}
-          </button>
+          <Button variant="success" onClick={handleSubmit} loading={submitting} loadingText="Submitting…">
+            Submit quiz
+          </Button>
         )}
       </div>
     </div>

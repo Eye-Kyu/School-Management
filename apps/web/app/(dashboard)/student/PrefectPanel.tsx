@@ -4,6 +4,12 @@ import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { Badge } from '@school-manager/ui';
 import { apiFetch } from '@/lib/api';
+import { Button } from '@/components/ui/Button';
+import { Field, inputClass } from '@/components/ui/Field';
+import { ErrorSummary } from '@/components/ui/ErrorSummary';
+import type { FieldErrors } from '@/lib/forms/fieldErrors';
+
+const MIN_DESCRIPTION = 20;
 
 type PrefectStatus = {
   classPrefect: { id: string; classId: string; termId: string | null } | null;
@@ -39,37 +45,37 @@ export default function PrefectPanel() {
         {status.schoolPrefects.map((sp) => (
           <Badge key={sp.id} variant="schoolPrefect">{sp.role_title}</Badge>
         ))}
-        <Link href="/prefect-role-info" className="text-xs text-slate-500 hover:text-slate-600 underline">About this role</Link>
+        <Link href="/prefect-role-info" className="text-sm text-slate-600 hover:text-slate-900 underline">About this role</Link>
       </div>
 
       <div className="flex items-center gap-2 flex-wrap">
         {status.classPrefect && status.powers['view_class_behavior_leaderboard'] && (
-          <Link href="/leaderboard" className="text-xs font-medium border border-slate-200 px-3 py-1.5 rounded-md hover:bg-slate-50">
+          <Link href="/leaderboard" className="min-h-10 inline-flex items-center text-sm font-medium border border-slate-300 px-3 rounded-lg hover:bg-slate-50">
             View class leaderboard
           </Link>
         )}
         {(canReportClass || canReportSchool) && (
           <button onClick={() => setShowIncidentForm(canReportSchool ? 'SCHOOL' : 'CLASS')}
-            className="text-xs font-medium bg-slate-900 text-white px-3 py-1.5 rounded-md hover:bg-slate-700">
-            Report Behavior Incident
+            className="min-h-10 text-sm font-medium bg-slate-900 text-white px-3 rounded-lg hover:bg-slate-700">
+            Report a behaviour incident
           </button>
         )}
         {canMessageTeacher && (
           <button onClick={() => setShowMessageForm('CLASS_TEACHER')}
-            className="text-xs font-medium border border-slate-200 px-3 py-1.5 rounded-md hover:bg-slate-50">
+            className="min-h-10 inline-flex items-center text-sm font-medium border border-slate-300 px-3 rounded-lg hover:bg-slate-50">
             Message your Class Teacher
           </button>
         )}
         {canMessageAdmin && (
           <button onClick={() => setShowMessageForm('ADMIN')}
-            className="text-xs font-medium border border-slate-200 px-3 py-1.5 rounded-md hover:bg-slate-50">
+            className="min-h-10 inline-flex items-center text-sm font-medium border border-slate-300 px-3 rounded-lg hover:bg-slate-50">
             Message a School Admin
           </button>
         )}
       </div>
 
       {showIncidentForm && (
-        <IncidentForm scope={showIncidentForm} onClose={() => setShowIncidentForm(null)} />
+        <IncidentForm scope={showIncidentForm} classId={status.classPrefect?.classId ?? null} onClose={() => setShowIncidentForm(null)} />
       )}
       {showMessageForm && (
         <MessageForm target={showMessageForm} onClose={() => setShowMessageForm(null)} />
@@ -80,36 +86,42 @@ export default function PrefectPanel() {
 
 const CATEGORIES = ['academic', 'attendance', 'citizenship', 'leadership', 'other'] as const;
 
-function IncidentForm({ scope, onClose }: { scope: 'CLASS' | 'SCHOOL'; onClose: () => void }) {
-  const [students, setStudents] = useState<RosterStudent[]>([]);
+function IncidentForm({ scope, classId, onClose }: { scope: 'CLASS' | 'SCHOOL'; classId: string | null; onClose: () => void }) {
+  const [students, setStudents] = useState<RosterStudent[] | null>(null);
   const [studentId, setStudentId] = useState('');
   const [category, setCategory] = useState<typeof CATEGORIES[number]>('other');
   const [description, setDescription] = useState('');
   const [submitting, setSubmitting] = useState(false);
-  const [error, setError] = useState('');
+  const [errors, setErrors] = useState<FieldErrors>({});
+  const [error, setError] = useState<string | null>(null);
   const [done, setDone] = useState(false);
 
   useEffect(() => {
-    // Reuses the RLS-scoped students read — a class prefect's own class
-    // roster query is identical in shape to any other roster fetch in this
-    // codebase; school-wide is naturally already RLS-scoped to the caller's
-    // own school for any role.
     import('@/lib/supabase/client').then(({ createClient }) => {
       const supabase = createClient();
-      const query = scope === 'CLASS'
-        ? supabase.from('students').select('id, current_class_id, user:users!inner(full_name)').eq('is_active', true)
-        : supabase.from('students').select('id, user:users!inner(full_name)').eq('is_active', true);
+      let query = supabase.from('students').select('id, user:users!inner(full_name)').eq('is_active', true);
+      // A Class Prefect reports on their own class. The query used to select
+      // current_class_id without filtering on it, so the list was every
+      // student the prefect could see.
+      if (scope === 'CLASS' && classId) query = query.eq('current_class_id', classId);
       query.then(({ data }) => {
-        setStudents((data ?? []).map((s: any) => ({ id: s.id, name: s.user?.full_name ?? '' })));
+        setStudents(((data ?? []) as unknown as { id: string; user: { full_name?: string } | null }[])
+          .map((s) => ({ id: s.id, name: s.user?.full_name ?? '' }))
+          .sort((a, b) => a.name.localeCompare(b.name)));
       });
     });
-  }, [scope]);
+  }, [scope, classId]);
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
-    if (!studentId || description.trim().length < 20) return;
+    setError(null);
+    const errs: FieldErrors = {};
+    if (!studentId) errs.studentId = 'Choose the student';
+    const n = description.trim().length;
+    if (n < MIN_DESCRIPTION) errs.description = n === 0 ? 'Describe what happened' : `Add a little more detail: at least ${MIN_DESCRIPTION} characters (${MIN_DESCRIPTION - n} to go)`;
+    setErrors(errs);
+    if (Object.keys(errs).length) return;
     setSubmitting(true);
-    setError('');
     try {
       await apiFetch('/prefects/behavior-incidents', {
         method: 'POST',
@@ -117,7 +129,7 @@ function IncidentForm({ scope, onClose }: { scope: 'CLASS' | 'SCHOOL'; onClose: 
       });
       setDone(true);
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to submit report');
+      setError(err instanceof Error ? err.message : 'Could not send the report. Please try again.');
     } finally {
       setSubmitting(false);
     }
@@ -125,41 +137,37 @@ function IncidentForm({ scope, onClose }: { scope: 'CLASS' | 'SCHOOL'; onClose: 
 
   if (done) {
     return (
-      <div className="bg-emerald-50 border border-emerald-200 rounded-lg p-4 text-sm text-emerald-700">
-        Report submitted. Your Class Teacher has been notified.
+      <div role="status" className="bg-emerald-50 border border-emerald-200 rounded-lg p-4 text-base sm:text-sm text-emerald-800">
+        Report sent. Your {scope === 'CLASS' ? 'Class Teacher' : 'school admin'} has been told.
         <button onClick={onClose} className="ml-2 underline">Close</button>
       </div>
     );
   }
 
   return (
-    <form onSubmit={handleSubmit} className="bg-slate-50 border border-slate-200 rounded-lg p-4 space-y-3">
-      {error && <p role="alert" className="text-sm text-rose-600">{error}</p>}
-      <div>
-        <label htmlFor="prefect-incident-student" className="block text-xs font-medium text-slate-600 mb-1">Student</label>
-        <select id="prefect-incident-student" value={studentId} onChange={(e) => setStudentId(e.target.value)} required className="w-full rounded-md border border-slate-300 px-3 py-2 text-sm">
-          <option value="">— select student —</option>
-          {students.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
-        </select>
-      </div>
-      <div>
-        <label htmlFor="prefect-incident-category" className="block text-xs font-medium text-slate-600 mb-1">Category</label>
-        <select id="prefect-incident-category" value={category} onChange={(e) => setCategory(e.target.value as typeof category)} className="w-full rounded-md border border-slate-300 px-3 py-2 text-sm">
-          {CATEGORIES.map((c) => <option key={c} value={c}>{c}</option>)}
-        </select>
-      </div>
-      <div>
-        <label htmlFor="prefect-incident-description" className="block text-xs font-medium text-slate-600 mb-1">Description (at least 20 characters)</label>
-        <textarea id="prefect-incident-description" value={description} onChange={(e) => setDescription(e.target.value)} rows={3} required minLength={20}
-          aria-label="Description"
-          className="w-full rounded-md border border-slate-300 px-3 py-2 text-sm resize-none" />
-      </div>
+    <form onSubmit={handleSubmit} noValidate className="bg-slate-50 border border-slate-200 rounded-lg p-4 space-y-3">
+      <ErrorSummary errors={errors} labels={{ studentId: 'Student', description: 'What happened' }} ids={{ studentId: 'prefect-incident-student', description: 'prefect-incident-description' }} message={error} />
+      <Field id="prefect-incident-student" label="Student" error={errors.studentId} required>
+        {(p) => (
+          <select {...p} value={studentId} onChange={(e) => setStudentId(e.target.value)} className={inputClass}>
+            <option value="">{students === null ? 'Loading students…' : 'Choose a student'}</option>
+            {(students ?? []).map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
+          </select>
+        )}
+      </Field>
+      <Field id="prefect-incident-category" label="Category">
+        {(p) => (
+          <select {...p} value={category} onChange={(e) => setCategory(e.target.value as typeof category)} className={`${inputClass} capitalize`}>
+            {CATEGORIES.map((c) => <option key={c} value={c}>{c}</option>)}
+          </select>
+        )}
+      </Field>
+      <Field id="prefect-incident-description" label="What happened" hint={`At least ${MIN_DESCRIPTION} characters (${description.trim().length} so far).`} error={errors.description} required>
+        {(p) => <textarea {...p} value={description} onChange={(e) => setDescription(e.target.value)} rows={3} maxLength={2000} className={`${inputClass} resize-y`} />}
+      </Field>
       <div className="flex gap-2">
-        <button type="submit" disabled={submitting || description.trim().length < 20 || !studentId}
-          className="bg-slate-900 text-white px-4 py-2 rounded-md text-sm disabled:opacity-50">
-          {submitting ? 'Submitting…' : 'Submit report'}
-        </button>
-        <button type="button" onClick={onClose} className="text-sm text-slate-500 hover:text-slate-700">Cancel</button>
+        <Button type="submit" loading={submitting} loadingText="Sending…">Send report</Button>
+        <Button variant="ghost" onClick={onClose} disabled={submitting}>Cancel</Button>
       </div>
     </form>
   );
@@ -168,14 +176,18 @@ function IncidentForm({ scope, onClose }: { scope: 'CLASS' | 'SCHOOL'; onClose: 
 function MessageForm({ target, onClose }: { target: 'CLASS_TEACHER' | 'ADMIN'; onClose: () => void }) {
   const [body, setBody] = useState('');
   const [sending, setSending] = useState(false);
-  const [error, setError] = useState('');
+  const [errors, setErrors] = useState<FieldErrors>({});
+  const [error, setError] = useState<string | null>(null);
   const [done, setDone] = useState(false);
+  const who = target === 'CLASS_TEACHER' ? 'your Class Teacher' : 'the school admin';
 
   async function handleSend(e: React.FormEvent) {
     e.preventDefault();
-    if (!body.trim()) return;
+    setError(null);
+    const errs: FieldErrors = body.trim() ? {} : { body: 'Write your message' };
+    setErrors(errs);
+    if (Object.keys(errs).length) return;
     setSending(true);
-    setError('');
     try {
       await apiFetch(target === 'CLASS_TEACHER' ? '/prefects/message/class-teacher' : '/prefects/message/admin', {
         method: 'POST',
@@ -183,7 +195,7 @@ function MessageForm({ target, onClose }: { target: 'CLASS_TEACHER' | 'ADMIN'; o
       });
       setDone(true);
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to send message');
+      setError(err instanceof Error ? err.message : 'Could not send the message. Please try again.');
     } finally {
       setSending(false);
     }
@@ -191,30 +203,22 @@ function MessageForm({ target, onClose }: { target: 'CLASS_TEACHER' | 'ADMIN'; o
 
   if (done) {
     return (
-      <div className="bg-emerald-50 border border-emerald-200 rounded-lg p-4 text-sm text-emerald-700">
-        Message sent. This is a one-way notification — the recipient will see it in their notifications, not a reply thread.
+      <div role="status" className="bg-emerald-50 border border-emerald-200 rounded-lg p-4 text-base sm:text-sm text-emerald-800">
+        Message sent to {who}. They see it in their notifications; it isn&apos;t a chat they can reply to here.
         <button onClick={onClose} className="ml-2 underline">Close</button>
       </div>
     );
   }
 
   return (
-    <form onSubmit={handleSend} className="bg-slate-50 border border-slate-200 rounded-lg p-4 space-y-3">
-      {error && <p role="alert" className="text-sm text-rose-600">{error}</p>}
-      <div>
-        <label htmlFor="prefect-message-body" className="block text-xs font-medium text-slate-600 mb-1">
-          Message to {target === 'CLASS_TEACHER' ? 'your Class Teacher' : 'School Admin'}
-        </label>
-        <textarea id="prefect-message-body" value={body} onChange={(e) => setBody(e.target.value)} rows={3} required
-          aria-label="Message"
-          className="w-full rounded-md border border-slate-300 px-3 py-2 text-sm resize-none"
-          placeholder="This is delivered as a one-way notification, not a chat — the recipient can't reply through this." />
-      </div>
+    <form onSubmit={handleSend} noValidate className="bg-slate-50 border border-slate-200 rounded-lg p-4 space-y-3">
+      <ErrorSummary errors={errors} labels={{ body: 'Message' }} ids={{ body: 'prefect-message-body' }} message={error} />
+      <Field id="prefect-message-body" label={`Message to ${who}`} hint="Sent as a one-way notification, not a chat: they can't reply through this." error={errors.body} required>
+        {(p) => <textarea {...p} value={body} onChange={(e) => setBody(e.target.value)} rows={3} maxLength={2000} className={`${inputClass} resize-y`} />}
+      </Field>
       <div className="flex gap-2">
-        <button type="submit" disabled={sending || !body.trim()} className="bg-slate-900 text-white px-4 py-2 rounded-md text-sm disabled:opacity-50">
-          {sending ? 'Sending…' : 'Send'}
-        </button>
-        <button type="button" onClick={onClose} className="text-sm text-slate-500 hover:text-slate-700">Cancel</button>
+        <Button type="submit" loading={sending} loadingText="Sending…">Send</Button>
+        <Button variant="ghost" onClick={onClose} disabled={sending}>Cancel</Button>
       </div>
     </form>
   );

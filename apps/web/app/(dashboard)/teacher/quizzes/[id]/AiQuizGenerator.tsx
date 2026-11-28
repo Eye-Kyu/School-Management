@@ -2,6 +2,7 @@
 
 import { useState } from 'react';
 import { apiFetch } from '@/lib/api';
+import { Icon } from '@/components/ui/Icon';
 
 type GeneratedQuestion = {
   body: string;
@@ -102,7 +103,7 @@ export default function AiQuizGenerator({
         <h3 className="font-semibold text-slate-800 flex items-center gap-2">
           AI Quiz Generator
         </h3>
-        <button onClick={() => setOpen(false)} className="text-slate-400 hover:text-slate-600 text-xl w-6 h-6 flex items-center justify-center">×</button>
+        <button onClick={() => setOpen(false)} aria-label="Close" className="text-slate-500 hover:text-slate-800 w-10 h-10 -m-2 rounded-lg flex items-center justify-center"><Icon name="x" className="w-5 h-5" /></button>
       </div>
 
       {/* Tab switcher */}
@@ -139,7 +140,7 @@ export default function AiQuizGenerator({
             id="pdf-upload"
           />
           <label htmlFor="pdf-upload" className="cursor-pointer">
-            <p className="text-2xl mb-2">📄</p>
+            <p className="mb-2 flex justify-center text-slate-500"><Icon name="file" className="w-7 h-7" /></p>
             <p className="text-sm font-medium text-slate-700">{pdfFile ? pdfFile.name : 'Click to upload PDF'}</p>
             <p className="text-xs text-slate-400 mt-1">Lesson notes, textbook pages, study materials</p>
           </label>
@@ -237,10 +238,10 @@ export default function AiQuizGenerator({
                   </div>
                   <button
                     onClick={() => removeQuestion(i)}
-                    title="Remove this question"
-                    className="shrink-0 text-slate-300 hover:text-rose-500 transition-colors text-lg leading-none px-1"
+                    aria-label="Remove this question"
+                    className="shrink-0 -m-1 p-2 rounded-lg text-slate-500 hover:text-rose-600 transition-colors"
                   >
-                    ×
+                    <Icon name="x" />
                   </button>
                 </div>
               </div>

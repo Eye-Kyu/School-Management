@@ -1,8 +1,14 @@
 import { createClient } from '@/lib/supabase/server';
 import { todayEnum, formatTime, groupByDay, DAY_LABELS, DAYS, type Day } from '@/lib/utils/days';
 import BackButton from '@/components/BackButton';
+import { pickActiveChild } from '@/lib/parent/activeChild';
+import { getSavedChildId } from '@/lib/parent/getActiveChildId';
 
-export default async function ParentTimetablePage() {
+export default async function ParentTimetablePage({
+  searchParams,
+}: {
+  searchParams: { studentId?: string };
+}) {
   const supabase = createClient();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return null;
@@ -23,7 +29,7 @@ export default async function ParentTimetablePage() {
     : { data: [] };
 
   const students = (guardianLinks ?? []).map((g: any) => g.student).filter(Boolean);
-  const firstStudent = students[0];
+  const firstStudent = pickActiveChild<any>(students, [searchParams.studentId, getSavedChildId()]);
   const classId = firstStudent?.current_class_id;
 
   const { data: weekSlots } = classId
@@ -43,12 +49,12 @@ export default async function ParentTimetablePage() {
         <BackButton href="/parent" />
         <div>
           <h1 className="text-2xl font-semibold">{childName}'s timetable</h1>
-          <p className="text-sm text-slate-500 mt-0.5">Weekly class schedule</p>
+          <p className="text-base sm:text-sm text-slate-500 mt-0.5">Weekly class schedule</p>
         </div>
       </div>
 
       {!classId ? (
-        <div className="bg-white border border-slate-200 rounded-xl px-5 py-10 text-center text-sm text-slate-400">
+        <div className="bg-white border border-slate-200 rounded-xl px-5 py-10 text-center text-base sm:text-sm text-slate-400">
           {childName} hasn't been assigned to a class yet.
         </div>
       ) : (
@@ -74,7 +80,7 @@ export default async function ParentTimetablePage() {
                       className={`px-3 py-3 border-r border-slate-100 last:border-r-0
                         ${d === today ? 'bg-indigo-50' : ''}`}>
                       {daySlots.length === 0 ? (
-                        <span className="text-slate-300 text-sm">—</span>
+                        <span className="text-slate-500 text-sm"><span aria-hidden="true">—</span><span className="sr-only">No lesson</span></span>
                       ) : (
                         <div className="space-y-2">
                           {daySlots.map((s: any) => (

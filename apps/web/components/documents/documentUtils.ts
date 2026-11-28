@@ -5,13 +5,16 @@ export function fileSize(bytes: number | null) {
   return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
 }
 
-export function fileIcon(mime: string | null) {
-  if (!mime) return '📄';
-  if (mime.includes('pdf')) return '📕';
-  if (mime.includes('word') || mime.includes('document')) return '📝';
-  if (mime.includes('sheet') || mime.includes('excel')) return '📊';
-  if (mime.startsWith('image')) return '🖼';
-  return '📄';
+/** Short file-type label for FileBadge (emoji icons were replaced; CLAUDE.md §9). */
+export function fileKind(mime: string | null): string {
+  if (!mime) return 'FILE';
+  if (mime.includes('pdf')) return 'PDF';
+  if (mime.includes('presentation') || mime.includes('powerpoint')) return 'PPT';
+  if (mime.includes('sheet') || mime.includes('excel')) return 'XLS';
+  if (mime.includes('word') || mime.includes('document')) return 'DOC';
+  if (mime.startsWith('image')) return 'IMG';
+  if (mime.startsWith('text')) return 'TXT';
+  return 'FILE';
 }
 
 export type DocumentRow = {

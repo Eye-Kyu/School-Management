@@ -36,12 +36,12 @@ export default async function StudentQuizzesPage() {
         <BackButton href="/student" />
         <div>
           <h1 className="text-2xl font-semibold">Quizzes</h1>
-          <p className="text-sm text-slate-500 mt-0.5">Your assigned quizzes.</p>
+          <p className="text-base sm:text-sm text-slate-500 mt-0.5">Your assigned quizzes.</p>
         </div>
       </div>
 
       {(quizzes ?? []).length === 0 ? (
-        <div className="rounded-xl border border-dashed border-slate-200 bg-white p-10 text-center text-sm text-slate-400">
+        <div className="rounded-xl border border-dashed border-slate-200 bg-white p-10 text-center text-base sm:text-sm text-slate-400">
           No quizzes available yet.
         </div>
       ) : (
@@ -65,7 +65,7 @@ export default async function StudentQuizzesPage() {
                     <p className="text-xs text-slate-400">
                       Attempt completed on {new Date(attempt.submitted_at).toLocaleDateString('en-KE', { day: 'numeric', month: 'short' })}
                     </p>
-                    <span className={`text-sm font-semibold ${pct && parseFloat(pct) >= 70 ? 'text-emerald-600' : pct && parseFloat(pct) >= 50 ? 'text-amber-600' : 'text-rose-600'}`}>
+                    <span className={`text-base sm:text-sm font-semibold ${pct && parseFloat(pct) >= 70 ? 'text-emerald-600' : pct && parseFloat(pct) >= 50 ? 'text-amber-600' : 'text-rose-600'}`}>
                       Score: {attempt.score} / {attempt.max_score}
                     </span>
                     <p className="text-xs text-slate-500 group-hover:underline">Review answers →</p>

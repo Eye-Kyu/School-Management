@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import { apiFetch } from '@/lib/api';
+import { useConfirm, useToast } from '@/components/ui/Feedback';
 
 type School = { id: string; name: string };
 type Package = { id: string; name: string };
@@ -29,18 +30,22 @@ export default function SuperAdminMessagesPage() {
   const [sending, setSending] = useState(false);
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
+  const [loadErr, setLoadErr] = useState('');
+  const confirm = useConfirm();
+  const toast = useToast();
 
   function loadSent() {
     setLoadingSent(true);
     apiFetch<SentMessage[]>('/super-admin/platform-messages')
       .then(setSent)
-      .catch(() => {})
+      .catch((e) => setLoadErr(`Could not load sent messages: ${e instanceof Error ? e.message : 'unknown error'}`))
       .finally(() => setLoadingSent(false));
   }
 
   useEffect(() => {
-    apiFetch<School[]>('/super-admin/schools').then(setSchools).catch(() => {});
-    apiFetch<Package[]>('/super-admin/packages').then(setPackages).catch(() => {});
+    // Were .catch(() => {}): an empty school or package list looked like there were none.
+    apiFetch<School[]>('/super-admin/schools').then(setSchools).catch((e) => setLoadErr(`Could not load schools: ${e instanceof Error ? e.message : 'unknown error'}`));
+    apiFetch<Package[]>('/super-admin/packages').then(setPackages).catch((e) => setLoadErr(`Could not load packages: ${e instanceof Error ? e.message : 'unknown error'}`));
     loadSent();
   }, []);
 
@@ -55,6 +60,8 @@ export default function SuperAdminMessagesPage() {
   async function handleSend(e: React.FormEvent) {
     e.preventDefault();
     setError(''); setSuccess('');
+    if (!subject.trim()) { setError('Enter a subject.'); return; }
+    if (!body.trim()) { setError('Write the message.'); return; }
 
     let audience: Audience;
     if (audienceType === 'ALL') {
@@ -67,13 +74,20 @@ export default function SuperAdminMessagesPage() {
       audience = { type: 'MANUAL', schoolIds: Array.from(selectedSchoolIds) };
     }
 
+    // One click used to reach every school's admins; say who first.
+    const who = audienceType === 'ALL' ? 'the admins of every school'
+      : audienceType === 'PACKAGE' ? `admins of every school on ${packages.find((p) => p.id === packageId)?.name ?? 'that package'}`
+      : `admins of ${selectedSchoolIds.size} school${selectedSchoolIds.size === 1 ? '' : 's'}`;
+    if (!(await confirm({ title: `Send “${subject.trim()}”?`, body: `It goes to ${who} and can't be recalled.`, confirmLabel: 'Send' }))) return;
+
     setSending(true);
     try {
       const result = await apiFetch<{ recipientCount: number }>('/super-admin/platform-messages', {
         method: 'POST',
-        body: JSON.stringify({ subject, body, audience }),
+        body: JSON.stringify({ subject: subject.trim(), body: body.trim(), audience }),
       });
       setSuccess(`Sent to ${result.recipientCount} school admin${result.recipientCount !== 1 ? 's' : ''}.`);
+      toast.success('Message sent');
       setSubject(''); setBody(''); setAudienceType('ALL'); setPackageId(''); setSelectedSchoolIds(new Set());
       loadSent();
     } catch (err) {
@@ -92,19 +106,21 @@ export default function SuperAdminMessagesPage() {
         </p>
       </div>
 
-      <form onSubmit={handleSend} className="bg-white border border-slate-200 rounded-lg p-5 space-y-4">
-        {error && <p className="text-sm text-red-600">{error}</p>}
-        {success && <p className="text-sm text-emerald-600">{success}</p>}
+      {loadErr && <p role="alert" className="text-sm text-rose-800 bg-rose-50 border border-rose-200 rounded-lg px-3 py-2">{loadErr}</p>}
+
+      <form onSubmit={handleSend} noValidate className="bg-white border border-slate-200 rounded-lg p-5 space-y-4">
+        {error && <p role="alert" className="text-sm text-rose-700">{error}</p>}
+        {success && <p role="status" className="text-sm text-emerald-700">{success}</p>}
 
         <div>
-          <label className="block text-sm font-medium text-slate-700">Subject</label>
-          <input value={subject} onChange={(e) => setSubject(e.target.value)} required maxLength={200}
+          <label htmlFor="messages-f1" className="block text-sm font-medium text-slate-700">Subject</label>
+          <input id="messages-f1" value={subject} onChange={(e) => setSubject(e.target.value)} required maxLength={200}
             className="mt-1 block w-full rounded-md border border-slate-300 px-3 py-2 text-sm" />
         </div>
 
         <div>
-          <label className="block text-sm font-medium text-slate-700">Message</label>
-          <textarea value={body} onChange={(e) => setBody(e.target.value)} required rows={5} maxLength={5000}
+          <label htmlFor="messages-f2" className="block text-sm font-medium text-slate-700">Message</label>
+          <textarea id="messages-f2" value={body} onChange={(e) => setBody(e.target.value)} required rows={5} maxLength={5000}
             className="mt-1 block w-full rounded-md border border-slate-300 px-3 py-2 text-sm resize-none" />
         </div>
 
@@ -152,9 +168,9 @@ export default function SuperAdminMessagesPage() {
       <div className="space-y-3">
         <h2 className="text-lg font-semibold">Sent messages</h2>
         {loadingSent ? (
-          <p className="text-sm text-slate-400">Loading…</p>
+          <p className="text-sm text-slate-500">Loading…</p>
         ) : sent.length === 0 ? (
-          <p className="text-sm text-slate-400">No messages sent yet.</p>
+          <p className="text-sm text-slate-500">No messages sent yet.</p>
         ) : (
           <div className="bg-white border border-slate-200 rounded-lg divide-y divide-slate-100">
             {sent.map((m) => (
@@ -166,7 +182,7 @@ export default function SuperAdminMessagesPage() {
                   </span>
                 </div>
                 <p className="text-sm text-slate-600 mt-1 line-clamp-2">{m.body}</p>
-                <p className="text-xs text-slate-400 mt-1">{new Date(m.sent_at).toLocaleString()}</p>
+                <p className="text-xs text-slate-500 mt-1">{new Date(m.sent_at).toLocaleString()}</p>
               </div>
             ))}
           </div>

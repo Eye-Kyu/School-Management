@@ -3,6 +3,15 @@
 import { useState, useEffect } from 'react';
 import { useSearchParams } from 'next/navigation';
 import { apiFetch } from '@/lib/api';
+import { useToast } from '@/components/ui/Feedback';
+import { TableScroll } from '@/components/ui/TableScroll';
+import { Icon } from '@/components/ui/Icon';
+import { Button } from '@/components/ui/Button';
+
+// Same short date style as the attendance pages (e.g. 3 Dec 2026).
+function formatPaidDate(d: string) {
+  return new Date(d).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
+}
 
 type Balance = {
   id: string;
@@ -67,6 +76,8 @@ export default function ParentFeesClient({
     if (searchParams.get('payment') === 'done') setPaymentSuccess(true);
   }, [searchParams]);
 
+  const toast = useToast();
+
   async function handlePay(b: Balance) {
     const amount = parseFloat(payAmount[b.id] ?? '') || (Number(b.amount_due) - Number(b.amount_paid));
     if (!amount || amount <= 0) return;
@@ -78,7 +89,7 @@ export default function ParentFeesClient({
       );
       window.location.href = authorizationUrl;
     } catch (err) {
-      alert(err instanceof Error ? err.message : 'Payment initialization failed');
+      toast.error(err instanceof Error ? err.message : 'Payment initialization failed');
       setPayingId(null);
     }
   }
@@ -112,7 +123,7 @@ export default function ParentFeesClient({
           <p className={`text-3xl font-bold ${totalOutstanding > 0 ? 'text-amber-700' : 'text-emerald-700'}`}>
             {currency} {totalOutstanding.toLocaleString()}
           </p>
-          <p className={`text-sm mt-1 ${totalOutstanding > 0 ? 'text-amber-600' : 'text-emerald-600'}`}>
+          <p className={`text-base sm:text-sm mt-1 ${totalOutstanding > 0 ? 'text-amber-600' : 'text-emerald-600'}`}>
             {totalOutstanding > 0 ? 'Outstanding' : 'All paid'}
           </p>
         </div>
@@ -120,10 +131,10 @@ export default function ParentFeesClient({
 
       {paymentSuccess && (
         <div className="bg-emerald-50 border border-emerald-200 rounded-xl px-5 py-4 flex items-center gap-3">
-          <span className="text-2xl">✓</span>
+          <Icon name="check" className="w-6 h-6 text-emerald-700" />
           <div>
             <p className="font-semibold text-emerald-800">Payment received!</p>
-            <p className="text-sm text-emerald-600">Your payment has been confirmed. Your balance will update shortly.</p>
+            <p className="text-base sm:text-sm text-emerald-600">Your payment has been confirmed. Your balance will update shortly.</p>
           </div>
           <button onClick={() => setPaymentSuccess(false)} aria-label="Dismiss" className="ml-auto text-emerald-400 hover:text-emerald-600 text-xl">×</button>
         </div>
@@ -136,13 +147,13 @@ export default function ParentFeesClient({
         </div>
         <div className="bg-emerald-50 border border-emerald-200 rounded-xl p-5">
           <p className="text-3xl font-bold text-emerald-700">{currency} {totalPaid.toLocaleString()}</p>
-          <p className="text-sm text-emerald-600 mt-1">Total paid</p>
+          <p className="text-base sm:text-sm text-emerald-600 mt-1">Total paid</p>
         </div>
       </div>
 
       {/* Balance records */}
       {balances.length === 0 ? (
-        <div className="bg-white border border-slate-200 rounded-xl px-5 py-10 text-center text-sm text-slate-500">
+        <div className="bg-white border border-slate-200 rounded-xl px-5 py-10 text-center text-base sm:text-sm text-slate-500">
           No fee records on file.
         </div>
       ) : (
@@ -177,7 +188,7 @@ export default function ParentFeesClient({
                 </div>
 
                 {/* Amounts */}
-                <div className="px-5 py-3 grid grid-cols-2 gap-4 text-sm">
+                <div className="px-5 py-3 grid grid-cols-2 gap-4 text-base sm:text-sm">
                   <div>
                     <p className="text-xs text-slate-500">Amount billed</p>
                     <p className="font-medium">{b.currency} {Number(b.amount_due).toLocaleString()}</p>
@@ -204,7 +215,7 @@ export default function ParentFeesClient({
                 {/* Pay Now section */}
                 {outstanding > 0 && (
                   <div className="px-5 pb-3 border-t border-slate-100 pt-3 space-y-2">
-                    <p className="text-xs font-medium text-slate-600">Pay online via M-Pesa or card</p>
+                    <p className="text-base sm:text-sm font-medium text-slate-700">Pay online via M-Pesa or card</p>
                     <div className="flex gap-2 items-center flex-wrap">
                       <input
                         type="number"
@@ -214,15 +225,18 @@ export default function ParentFeesClient({
                         onChange={(e) => setPayAmount((p) => ({ ...p, [b.id]: e.target.value }))}
                         placeholder={`${outstanding.toLocaleString()} (full amount)`}
                         aria-label={`Payment amount for ${student?.user?.full_name ?? 'this balance'}`}
-                        className="flex-1 min-w-0 rounded-lg border border-slate-200 px-3 py-1.5 text-sm"
+                        inputMode="decimal"
+                        className="flex-1 min-w-0 min-h-10 rounded-lg border border-slate-300 px-3 py-2 text-base sm:text-sm focus:border-slate-500 focus:outline-none focus:ring-2 focus:ring-slate-300"
                       />
-                      <button
+                      <Button
                         onClick={() => handlePay(b)}
-                        disabled={payingId === b.id}
-                        className="px-4 py-1.5 rounded-lg bg-emerald-600 text-white text-sm font-medium hover:bg-emerald-500 disabled:opacity-50 transition-colors shrink-0"
+                        loading={payingId === b.id}
+                        loadingText="Redirecting…"
+                        variant="success"
+                        className="shrink-0"
                       >
-                        {payingId === b.id ? 'Redirecting…' : `Pay ${b.currency}`}
-                      </button>
+                        Pay {b.currency}
+                      </Button>
                     </div>
                   </div>
                 )}
@@ -230,50 +244,59 @@ export default function ParentFeesClient({
                 {/* Payment history toggle */}
                 <div className="px-5 pb-3 border-t border-slate-100 pt-3">
                   <button
+                    type="button"
                     onClick={() => toggleHistory(b.id)}
                     disabled={loadingId === b.id}
-                    className="text-xs font-medium text-slate-500 hover:text-slate-800 transition-colors disabled:opacity-50"
+                    aria-expanded={isExpanded}
+                    className="-mx-2 inline-flex min-h-10 items-center gap-1.5 rounded-lg px-2 text-sm font-medium text-slate-700 hover:bg-slate-50 hover:text-slate-900 transition-colors disabled:opacity-50"
                   >
-                    {loadingId === b.id
-                      ? 'Loading…'
-                      : isExpanded
-                      ? '▲ Hide payments'
-                      : '▼ View payment history'}
+                    <Icon name="chevron" className={`w-4 h-4 transition-transform ${isExpanded ? 'rotate-180' : ''}`} />
+                    {loadingId === b.id ? 'Loading…' : isExpanded ? 'Hide payments' : 'View payment history'}
                   </button>
 
                   {isExpanded && (
                     <div className="mt-3">
                       {payments.length === 0 ? (
-                        <p className="text-xs text-slate-500">No payments recorded yet.</p>
+                        <p className="text-base sm:text-sm text-slate-600">No payments recorded yet.</p>
                       ) : (
-                        <table className="w-full text-xs">
-                          <thead>
-                            <tr className="text-slate-500 border-b border-slate-100">
-                              <th className="text-left pb-1 font-medium">Date</th>
-                              <th className="text-left pb-1 font-medium">Method</th>
-                              <th className="text-right pb-1 font-medium">Amount</th>
-                              <th className="text-left pb-1 font-medium hidden sm:table-cell">Reference</th>
-                            </tr>
-                          </thead>
-                          <tbody className="divide-y divide-slate-50">
-                            {payments.map((p) => (
-                              <tr key={p.id}>
-                                <td className="py-1.5 text-slate-600">
-                                  {new Date(p.paid_date).toLocaleDateString()}
-                                </td>
-                                <td className="py-1.5 text-slate-600">
-                                  {METHOD_LABEL[p.payment_method] ?? p.payment_method}
-                                </td>
-                                <td className="py-1.5 text-right font-medium text-emerald-700">
-                                  {b.currency} {Number(p.amount).toLocaleString()}
-                                </td>
-                                <td className="py-1.5 text-slate-500 hidden sm:table-cell">
-                                  {p.reference_no ?? '—'}
-                                </td>
-                              </tr>
-                            ))}
-                          </tbody>
-                        </table>
+                        <>
+                        {/* Phones: one row per payment, reference included (parents quote it as proof of payment). */}
+                        <ul className="sm:hidden divide-y divide-slate-100">
+                          {payments.map((p) => (
+                            <li key={p.id} className="py-2.5 flex items-start justify-between gap-3">
+                              <div className="min-w-0">
+                                <p className="text-sm text-slate-800">{formatPaidDate(p.paid_date)} · {METHOD_LABEL[p.payment_method] ?? p.payment_method}</p>
+                                <p className="text-sm text-slate-600 break-all">Ref: {p.reference_no ?? '—'}</p>
+                              </div>
+                              <p className="text-base font-semibold text-emerald-700 tabular shrink-0">{b.currency} {Number(p.amount).toLocaleString()}</p>
+                            </li>
+                          ))}
+                        </ul>
+                        <div className="hidden sm:block">
+                          <TableScroll label="Payment history">
+                            <table className="w-full text-sm">
+                              <thead>
+                                <tr className="text-slate-600 text-xs border-b border-slate-100">
+                                  <th className="text-left pb-1 font-medium">Date</th>
+                                  <th className="text-left pb-1 font-medium">Method</th>
+                                  <th className="text-right pb-1 font-medium">Amount</th>
+                                  <th className="text-left pb-1 pl-4 font-medium">Reference</th>
+                                </tr>
+                              </thead>
+                              <tbody className="divide-y divide-slate-50">
+                                {payments.map((p) => (
+                                  <tr key={p.id}>
+                                    <td className="py-1.5 text-slate-700">{formatPaidDate(p.paid_date)}</td>
+                                    <td className="py-1.5 text-slate-700">{METHOD_LABEL[p.payment_method] ?? p.payment_method}</td>
+                                    <td className="py-1.5 text-right font-medium text-emerald-700 tabular">{b.currency} {Number(p.amount).toLocaleString()}</td>
+                                    <td className="py-1.5 pl-4 text-slate-600">{p.reference_no ?? '—'}</td>
+                                  </tr>
+                                ))}
+                              </tbody>
+                            </table>
+                          </TableScroll>
+                        </div>
+                        </>
                       )}
                     </div>
                   )}

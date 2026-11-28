@@ -2,6 +2,7 @@ import { redirect } from 'next/navigation';
 import { createClient } from '@/lib/supabase/server';
 import BackButton from '@/components/BackButton';
 import UserAvatar from '@/components/UserAvatar';
+import { Icon } from '@/components/ui/Icon';
 
 export default async function AdminThreadPage({ params }: { params: { id: string } }) {
   const supabase = createClient();
@@ -53,7 +54,7 @@ export default async function AdminThreadPage({ params }: { params: { id: string
           </div>
         </div>
         {conv.is_flagged && (
-          <span className="ml-auto text-xs bg-rose-100 text-rose-600 font-medium px-2 py-0.5 rounded-full">⚑ flagged</span>
+          <span className="ml-auto inline-flex items-center gap-1 text-xs bg-rose-100 text-rose-700 font-medium px-2 py-0.5 rounded-full"><Icon name="flag" className="w-3 h-3" />Flagged</span>
         )}
       </div>
 
@@ -76,7 +77,7 @@ export default async function AdminThreadPage({ params }: { params: { id: string
                   } ${msg.is_flagged ? 'ring-2 ring-rose-400' : ''}`}
                 >
                   {msg.body}
-                  {msg.is_flagged && <span className="ml-2 text-xs text-rose-400">⚑</span>}
+                  {msg.is_flagged && <span className="ml-2"><Icon name="flag" label="Flagged for review" className="w-3 h-3" /></span>}
                 </div>
                 <p className={`text-[10px] mt-0.5 text-slate-400 ${isLeft ? 'text-left' : 'text-right'}`}>
                   {sender?.full_name} ·{' '}

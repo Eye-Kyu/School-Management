@@ -567,3 +567,58 @@ param identically. If you need a new denial reason, add a key to its
 Consolidating any of the three above is real, worthwhile follow-up work —
 not done as part of writing this document, per this PR's own scope (docs
 only, no refactors).
+
+**Shared UI kit — `apps/web/components/ui/` (use these for new code).**
+App-local rather than `packages/ui`, because they use Next's `Link` and the
+web app's colour tokens. Existing pages are migrated incrementally, so much
+older code still hand-rolls these; don't refactor a page purely to adopt them.
+- `Feedback.tsx` — `useToast()`, promise-based `useConfirm()` and `usePrompt()`
+  (resolves the typed text, `''` if blank, or `null` on Cancel: always stop on
+  `null`), mounted in the root layout. **Never use `window.alert`/`confirm`/
+  `prompt`** (every former call site was replaced). For a confirmation, this supersedes the
+  "match `RetagModal.tsx`" advice above; that still applies to modals that
+  hold a form.
+- `Button.tsx` (`buttonClass()` for non-button elements), `Field.tsx`
+  (label + control + hint + error wired by id; `inputClass`), `PageHeader.tsx`,
+  `EmptyState.tsx`, `TableScroll.tsx` (wrap every screen `<table>`; print
+  layouts excepted), `Icon.tsx` (inline SVG set; **no emoji/unicode glyphs
+  as icons**), `Toggle.tsx`.
+- `lib/hooks/useEscapeKey.ts` for any hand-rolled overlay.
+- **Form pattern** (see `admin/terms/TermsClient.tsx`,
+  `parent/absence-requests/AbsenceRequestsClient.tsx`): `<form noValidate>`,
+  `schema.safeParse()` → `fieldErrors(error, { field: 'plain-language message' })`
+  (`lib/forms/fieldErrors.ts`; the shared schemas' own messages are
+  developer-facing, so word them per form) → `<Field id error>` per field +
+  `<ErrorSummary errors labels ids message={serverError}>` at the top. Keep
+  the submit button **enabled** and explain on submit; never disable it
+  until the form is valid. Run phone input through `normalizePhone()`
+  (`lib/forms/phone.ts`) before validating, so `0712 345 678` is accepted.
+  Watch `z.coerce.number()` fields: `Number('')` is `0`, so check blank
+  explicitly. For dates use `lib/forms/localDateTime.ts`: `toLocalInput()` /
+  `fromLocalInput()` between stored ISO timestamps and date/datetime-local
+  inputs, and `todayLocalIso()` for today. Never `iso.slice(0, 16)` or
+  `new Date().toISOString().slice(0, 10)`: both are UTC, 3 hours off in Kenya.
+  If a submit makes two requests, handle the second failing after the first
+  succeeded (see `teacher/homework/HomeworkClient.tsx`).
+- **Read / unread** (`lib/hooks/useDashboardFeed.ts`, `lib/dashboardFeed/navCounts.ts`):
+  one TanStack Query entry (`DASHBOARD_FEED_QUERY_KEY`) feeds the bell, the
+  sidebar badges, the dashboard feed, `/notifications` and the Messages list;
+  mutate it with the `useMark*` hooks, never a raw `apiFetch`, so every
+  counter moves together. An item becomes read when it is **opened**
+  (`useMarkOpened`; threads mark themselves read on mount), via "Mark read",
+  or "Mark all as read" — never just because a page was open. The bell /
+  avatar count is unread alerts + unread conversations
+  (`feedUnreadTotal`, mirrored by the API's `getUnreadCount`); reminders
+  ("awaiting your action") are not counted there because they clear when the
+  task is done, and are badged on their sidebar page instead.
+- Show Supabase Auth errors through `friendlyAuthError()` (`lib/auth/authMessages.ts`),
+  never raw. Sign-in only checks that a password was entered: length rules
+  apply when setting a password, not when signing in with an older one.
+- Due dates and deadlines are calendar days: compare with `daysUntil()`, never
+  `new Date('YYYY-MM-DD') < new Date()` (that is 03:00 on the day in Kenya, so
+  work and slips closed 21 hours early).
+- `components/documents/DocumentUploadForm.tsx` is the one upload form
+  (library, admin, attachments); `FileBadge` replaces emoji file icons.
+- Rules the kit encodes: controls use `rounded-lg`; icon-only buttons need
+  an `aria-label`; text no lighter than `slate-500` on white (`slate-300`
+  fails contrast); page titles are `text-2xl` via `PageHeader`.

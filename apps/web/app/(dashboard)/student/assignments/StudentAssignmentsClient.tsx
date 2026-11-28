@@ -5,6 +5,10 @@ import { createClient } from '@/lib/supabase/client';
 import AttachedDocumentsSection from '@/components/documents/AttachedDocumentsSection';
 import SubmissionFileLink from '@/components/SubmissionFileLink';
 import { ASSIGNMENTS_BUCKET, buildSubmissionPath } from '@/lib/assignments/submissionFiles';
+import { Icon } from '@/components/ui/Icon';
+import { Button } from '@/components/ui/Button';
+import { useConfirm, useToast } from '@/components/ui/Feedback';
+import { daysUntil } from '@/lib/forms/localDateTime';
 
 type Assignment = {
   id: string; title: string; description: string | null; due_date: string;
@@ -34,27 +38,43 @@ export default function StudentAssignmentsClient({
   const [submitting, setSubmitting] = useState(false);
   const [uploadProgress, setUploadProgress] = useState('');
   const [err, setErr] = useState('');
+  const confirm = useConfirm();
+  const toast = useToast();
 
+  // Due dates are calendar days. `new Date('2026-12-01')` is 03:00 that day
+  // in Nairobi, so students were locked out ("Deadline passed") from 03:00
+  // on the day work was due. Now the whole due date counts.
   function dueStatus(due: string) {
-    const diff = new Date(due).getTime() - Date.now();
-    const days = Math.ceil(diff / 86400000);
-    if (days < 0) return { label: 'Overdue', color: 'text-rose-600 bg-rose-50' };
-    if (days === 0) return { label: 'Due today', color: 'text-amber-600 bg-amber-50' };
-    if (days <= 3) return { label: `Due in ${days}d`, color: 'text-amber-500 bg-amber-50' };
-    return { label: new Date(due).toLocaleDateString('en-KE', { day: 'numeric', month: 'short' }), color: 'text-slate-500 bg-slate-100' };
+    const days = daysUntil(due);
+    if (days < 0) return { label: 'Overdue', color: 'text-rose-700 bg-rose-50' };
+    if (days === 0) return { label: 'Due today', color: 'text-amber-800 bg-amber-50' };
+    if (days <= 3) return { label: `Due in ${days} day${days === 1 ? '' : 's'}`, color: 'text-amber-800 bg-amber-50' };
+    return { label: `Due ${new Date(`${due.slice(0, 10)}T00:00`).toLocaleDateString('en-KE', { day: 'numeric', month: 'short' })}`, color: 'text-slate-600 bg-slate-100' };
   }
 
   function isPastDeadline(dueDate: string) {
-    return new Date() > new Date(dueDate);
+    return daysUntil(dueDate) < 0;
   }
 
   async function handleSubmit(e: React.FormEvent, assignment: Assignment) {
     e.preventDefault();
     if (!studentId) return;
     if (isPastDeadline(assignment.due_date)) {
-      setErr('Deadline passed. Ask your teacher for an extension.');
+      setErr('The deadline has passed. Ask your teacher for an extension.');
       return;
     }
+    if (!content.trim() && files.length === 0) {
+      setErr('Type your answer or attach a file before submitting.');
+      document.getElementById(`assignment-answer-${assignment.id}`)?.focus();
+      return;
+    }
+    // Submissions can't be edited afterwards, so say so first.
+    if (!(await confirm({
+      title: `Submit “${assignment.title}”?`,
+      body: `You can't change your answer after submitting.${files.length ? ` ${files.length} file${files.length === 1 ? '' : 's'} will be attached.` : ''}`,
+      confirmLabel: 'Submit',
+      cancelLabel: 'Keep working',
+    }))) return;
     setSubmitting(true); setErr(''); setUploadProgress('');
 
     try {
@@ -94,10 +114,11 @@ export default function StudentAssignmentsClient({
         .single();
 
       if (error) throw new Error(error.message);
-      setSubMap((p) => ({ ...p, [assignment.id]: data as any }));
+      setSubMap((p) => ({ ...p, [assignment.id]: data as unknown as Submission }));
       setOpen(null); setContent(''); setFiles([]);
-    } catch (e: any) {
-      setErr(e.message ?? 'Submission failed');
+      toast.success(`${assignment.title} submitted`);
+    } catch (e) {
+      setErr(e instanceof Error ? e.message : 'Could not submit. Please try again.');
     } finally {
       setSubmitting(false); setUploadProgress('');
     }
@@ -105,7 +126,7 @@ export default function StudentAssignmentsClient({
 
   if (assignments.length === 0) {
     return (
-      <div className="rounded-xl border border-dashed border-slate-200 bg-white p-10 text-center text-sm text-slate-500">
+      <div className="rounded-xl border border-dashed border-slate-300 bg-white p-10 text-center text-base sm:text-sm text-slate-600">
         No assignments yet.
       </div>
     );
@@ -128,39 +149,40 @@ export default function StudentAssignmentsClient({
                   {(a.term as any)?.name ? ` · ${(a.term as any).name}` : ''}
                 </p>
                 {a.description && (
-                  <p className="text-sm text-slate-600 mt-2 whitespace-pre-wrap">{a.description}</p>
+                  <p className="text-base sm:text-sm text-slate-600 mt-2 whitespace-pre-wrap">{a.description}</p>
                 )}
               </div>
               <div className="shrink-0 flex flex-col items-end gap-2">
                 <span className={`text-xs font-medium px-2 py-0.5 rounded-full ${status.color}`}>
                   {status.label}
                 </span>
-                <button onClick={() => setDocsOpen(docsOpen === a.id ? null : a.id)}
-                  className="text-xs font-medium text-slate-400 hover:text-slate-700">
+                <button type="button" aria-expanded={docsOpen === a.id} onClick={() => setDocsOpen(docsOpen === a.id ? null : a.id)}
+                  className="inline-flex items-center min-h-10 -my-2 px-2 -mx-2 rounded-lg text-sm font-medium text-slate-700 hover:bg-slate-50 hover:text-slate-900">
                   {docsOpen === a.id ? 'Hide docs' : 'Docs'}
                 </button>
                 {sub ? (
                   <div className="flex flex-col items-end gap-1">
                     <span className="text-xs font-medium text-emerald-600 bg-emerald-50 px-2 py-0.5 rounded-full">
-                      ✓ Submitted{sub.is_late ? ' (late)' : ''}
+                      <Icon name="check" className="w-3.5 h-3.5" /> Submitted{sub.is_late ? ' (late)' : ''}
                       {sub.grade_score != null ? ` · ${sub.grade_score}${a.max_score ? `/${a.max_score}` : ''}` : ''}
                     </span>
                     <p className="text-xs text-slate-500">
                       Submitted on {new Date(sub.submitted_at).toLocaleDateString('en-KE', { day: 'numeric', month: 'short', year: 'numeric' })}
                     </p>
-                    <button onClick={() => setViewOpen(viewOpen === a.id ? null : a.id)}
-                      className="text-xs font-medium text-slate-500 hover:text-slate-700 underline">
-                      {viewOpen === a.id ? 'Hide submission' : 'View your submission →'}
+                    <button type="button" aria-expanded={viewOpen === a.id} onClick={() => setViewOpen(viewOpen === a.id ? null : a.id)}
+                      className="inline-flex items-center min-h-10 -my-2 px-2 -mx-2 rounded-lg text-sm font-medium text-slate-700 hover:bg-slate-50 hover:text-slate-900 underline underline-offset-2">
+                      {viewOpen === a.id ? 'Hide submission' : 'View your submission'}
                     </button>
                   </div>
                 ) : isPastDeadline(a.due_date) ? (
-                  <span className="text-xs font-medium text-rose-600 bg-rose-50 px-2 py-0.5 rounded-full">
+                  <span className="text-xs font-medium text-rose-700 bg-rose-50 px-2 py-0.5 rounded-full">
                     Deadline passed
                   </span>
                 ) : (
                   <button onClick={() => { setOpen(isOpen ? null : a.id); setErr(''); setContent(''); setFiles([]); }}
-                    className="text-xs font-medium text-slate-600 border border-slate-300 px-3 py-1 rounded-lg hover:bg-slate-50">
-                    {isOpen ? 'Cancel' : 'Submit'}
+                    aria-expanded={isOpen}
+                    className="min-h-10 text-sm font-medium text-slate-800 border border-slate-300 px-3 rounded-lg hover:bg-slate-50">
+                    {isOpen ? 'Cancel' : 'Answer'}
                   </button>
                 )}
               </div>
@@ -174,7 +196,7 @@ export default function StudentAssignmentsClient({
 
             {/* Grade feedback */}
             {sub?.grade_comment && (
-              <div className="mx-5 mb-4 bg-emerald-50 border border-emerald-100 rounded-lg px-4 py-2.5 text-sm text-emerald-800">
+              <div className="mx-5 mb-4 bg-emerald-50 border border-emerald-100 rounded-lg px-4 py-2.5 text-base sm:text-sm text-emerald-800">
                 <span className="font-medium">Teacher feedback:</span> {sub.grade_comment}
               </div>
             )}
@@ -185,7 +207,7 @@ export default function StudentAssignmentsClient({
                 {sub.content && (
                   <div>
                     <p className="text-xs font-medium text-slate-500 mb-1">Your answer</p>
-                    <p className="text-sm text-slate-700 whitespace-pre-wrap">{sub.content}</p>
+                    <p className="text-base sm:text-sm text-slate-700 whitespace-pre-wrap">{sub.content}</p>
                   </div>
                 )}
                 {sub.file_urls.length > 0 && (
@@ -210,34 +232,29 @@ export default function StudentAssignmentsClient({
             {isOpen && !sub && (
               <form onSubmit={(e) => handleSubmit(e, a)}
                 className="border-t border-slate-100 px-5 py-4 space-y-3 bg-slate-50">
-                {err && <p role="alert" className="text-sm text-red-600">{err}</p>}
-                {uploadProgress && <p className="text-sm text-slate-500">{uploadProgress}</p>}
+                {err && <p id={`assignment-err-${a.id}`} role="alert" className="text-base sm:text-sm text-rose-700">{err}</p>}
+                {uploadProgress && <p role="status" className="text-sm text-slate-600">{uploadProgress}</p>}
                 <div>
                   <label htmlFor={`assignment-answer-${a.id}`} className="block text-sm font-medium text-slate-700 mb-1">Your answer (text)</label>
                   <textarea id={`assignment-answer-${a.id}`} value={content} onChange={(e) => setContent(e.target.value)} rows={4}
                     maxLength={10000} placeholder="Type your answer here…" aria-label="Your answer"
-                    className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm resize-none" />
+                    aria-describedby={err ? `assignment-err-${a.id}` : undefined}
+                    className="w-full rounded-lg border border-slate-300 px-3 py-2 text-base sm:text-sm resize-y" />
                 </div>
                 <div>
                   <label htmlFor={`assignment-files-${a.id}`} className="block text-sm font-medium text-slate-700 mb-1">Attach files (optional)</label>
                   <input id={`assignment-files-${a.id}`} type="file" multiple accept=".pdf,.doc,.docx,.txt,.jpg,.jpeg,.png"
                     onChange={(e) => setFiles(Array.from(e.target.files ?? []))}
                     aria-label="Attach files"
-                    className="text-sm text-slate-600" />
+                    className="text-base sm:text-sm text-slate-600" />
                   {files.length > 0 && (
-                    <p className="text-xs text-slate-500 mt-1">{files.length} file(s) selected</p>
+                    <ul className="text-sm text-slate-700 mt-1 list-disc pl-5">
+                      {files.map((f) => <li key={f.name}>{f.name}</li>)}
+                    </ul>
                   )}
                 </div>
                 <div className="flex justify-end">
-                  <button type="submit"
-                    disabled={submitting || isPastDeadline(a.due_date) || (!content.trim() && files.length === 0)}
-                    className="px-4 py-2 rounded-lg bg-slate-900 text-white text-sm font-medium hover:bg-slate-700 disabled:opacity-50">
-                    {submitting
-                      ? 'Submitting…'
-                      : isPastDeadline(a.due_date)
-                        ? 'Deadline passed. Ask your teacher for an extension.'
-                        : 'Submit assignment'}
-                  </button>
+                  <Button type="submit" loading={submitting} loadingText="Submitting…">Submit assignment</Button>
                 </div>
               </form>
             )}
