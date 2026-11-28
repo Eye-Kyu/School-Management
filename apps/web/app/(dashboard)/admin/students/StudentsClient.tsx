@@ -6,6 +6,27 @@ import Link from 'next/link';
 import { apiFetch } from '@/lib/api';
 import { CreateStudentInput } from '@school-manager/types';
 import { useConfirm, useToast } from '@/components/ui/Feedback';
+import { Field, inputClass } from '@/components/ui/Field';
+import { ErrorSummary } from '@/components/ui/ErrorSummary';
+import { Button } from '@/components/ui/Button';
+import { fieldErrors, type FieldErrors } from '@/lib/forms/fieldErrors';
+import { normalizePhone, PHONE_HINT } from '@/lib/forms/phone';
+
+const LABELS = {
+  fullName: 'Full name', email: 'Email', phone: 'Phone', admissionNo: 'Admission number',
+  gender: 'Gender', dateOfBirth: 'Date of birth', classId: 'Class',
+  birthCertificateNo: 'Birth certificate number', nationality: 'Nationality', county: 'County', subCounty: 'Sub-county',
+};
+const IDS = {
+  fullName: 'student-full-name', email: 'student-email', phone: 'student-phone', admissionNo: 'student-admission-no',
+  gender: 'student-gender', dateOfBirth: 'student-dob', classId: 'student-class',
+  birthCertificateNo: 'student-birth-cert', nationality: 'student-nationality', county: 'student-county', subCounty: 'student-sub-county',
+};
+
+function todayIso() {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+}
 
 type StudentRow = {
   id: string;
@@ -41,7 +62,9 @@ export default function StudentsClient({
   const [nationality, setNationality] = useState('');
   const [county, setCounty] = useState('');
   const [subCounty, setSubCounty] = useState('');
+  const [dateOfBirth, setDateOfBirth] = useState('');
   const [tempPassword, setTempPassword] = useState('');
+  const [errors, setErrors] = useState<FieldErrors>({});
   const [formError, setFormError] = useState('');
   const [formLoading, setFormLoading] = useState(false);
 
@@ -80,19 +103,30 @@ export default function StudentsClient({
   async function handleCreate(e: React.FormEvent) {
     e.preventDefault();
     setFormError('');
+    const opt = (v: string) => v.trim() || undefined;
     const result = CreateStudentInput.safeParse({
-      fullName,
-      email: email || undefined,
-      phone: phone || undefined,
-      admissionNo,
+      fullName: fullName.trim(),
+      email: opt(email),
+      phone: normalizePhone(phone) || undefined,
+      admissionNo: admissionNo.trim(),
       classId: classId || undefined,
       gender: (gender as 'MALE' | 'FEMALE' | 'OTHER') || undefined,
-      birthCertificateNo: birthCertificateNo || undefined,
-      nationality: nationality || undefined,
-      county: county || undefined,
-      subCounty: subCounty || undefined,
+      dateOfBirth: dateOfBirth || undefined,
+      birthCertificateNo: opt(birthCertificateNo),
+      nationality: opt(nationality),
+      county: opt(county),
+      subCounty: opt(subCounty),
     });
-    if (!result.success) { setFormError(result.error.issues[0]?.message ?? 'Invalid'); return; }
+    const errs = result.success ? {} : fieldErrors(result.error, {
+      fullName: 'Enter the student’s full name (at least 2 characters)',
+      email: 'Enter a valid email address, e.g. name@school.ac.ke',
+      phone: `Enter a valid phone number, ${PHONE_HINT}`,
+      admissionNo: 'Enter the admission number',
+      dateOfBirth: 'Enter the date of birth as a full date',
+    });
+    if (dateOfBirth && dateOfBirth > todayIso()) errs.dateOfBirth = 'Date of birth cannot be in the future';
+    if (!result.success || Object.keys(errs).length) { setErrors(errs); return; }
+    setErrors({});
 
     setFormLoading(true);
     try {
@@ -104,16 +138,17 @@ export default function StudentsClient({
       setStudents((prev) => [...prev, created]);
       setMode('list');
       setFullName(''); setEmail(''); setPhone(''); setAdmissionNo(''); setClassId(''); setGender('');
-      setBirthCertificateNo(''); setNationality(''); setCounty(''); setSubCounty('');
+      setDateOfBirth(''); setBirthCertificateNo(''); setNationality(''); setCounty(''); setSubCounty('');
+      toast.success(`${created.user?.full_name ?? 'Student'} enrolled`);
       router.refresh();
     } catch (err) {
-      setFormError(err instanceof Error ? err.message : 'Failed');
+      setFormError(err instanceof Error ? err.message : 'Could not enrol the student. Please try again.');
     } finally { setFormLoading(false); }
   }
 
   async function handleImport(e: React.FormEvent) {
     e.preventDefault();
-    if (!csv.trim()) return;
+    if (!csv.trim()) { setImportError('Paste the CSV rows to import first.'); return; }
     setImporting(true);
     setImportError('');
     setImportResult(null);
@@ -153,147 +188,123 @@ export default function StudentsClient({
       )}
 
       {/* Action buttons */}
-      <div className="flex gap-2">
-        <button
-          onClick={() => setMode(mode === 'single' ? 'list' : 'single')}
-          className={`px-4 py-2 rounded-md text-sm font-medium transition-colors ${
-            mode === 'single'
-              ? 'bg-slate-200 text-slate-800'
-              : 'bg-slate-900 text-white hover:bg-slate-700'
-          }`}
+      <div className="flex flex-wrap gap-2">
+        <Button
+          variant={mode === 'single' ? 'secondary' : 'primary'}
+          aria-expanded={mode === 'single'}
+          onClick={() => { setMode(mode === 'single' ? 'list' : 'single'); setErrors({}); setFormError(''); }}
         >
-          {mode === 'single' ? 'Cancel' : '+ Enrol student'}
-        </button>
-        <button
+          {mode === 'single' ? 'Cancel' : 'Enrol student'}
+        </Button>
+        <Button
+          variant="secondary"
+          aria-expanded={mode === 'bulk'}
           onClick={() => { setMode(mode === 'bulk' ? 'list' : 'bulk'); setImportResult(null); setImportError(''); }}
-          className={`px-4 py-2 rounded-md text-sm font-medium transition-colors ${
-            mode === 'bulk'
-              ? 'bg-slate-200 text-slate-800'
-              : 'bg-white border border-slate-300 text-slate-700 hover:bg-slate-50'
-          }`}
         >
-          {mode === 'bulk' ? 'Cancel' : '↑ Bulk import CSV'}
-        </button>
+          {mode === 'bulk' ? 'Cancel' : 'Bulk import (CSV)'}
+        </Button>
 
-        <div className="flex items-center gap-1.5 ml-auto">
+        <div className="flex items-center gap-1.5 sm:ml-auto">
           <label htmlFor="nemis-export-format" className="sr-only">Export format</label>
           <select
             id="nemis-export-format"
             value={nemisFormat}
             onChange={(e) => setNemisFormat(e.target.value as 'csv' | 'xlsx')}
-            className="rounded-md border border-slate-300 px-2 py-2 text-sm"
+            className="min-h-10 rounded-lg border border-slate-300 bg-white px-2 text-base sm:text-sm"
           >
             <option value="csv">CSV</option>
             <option value="xlsx">XLSX</option>
           </select>
-          <button
+          <Button
+            variant="secondary"
             onClick={handleNemisExport}
-            disabled={nemisExporting}
-            title="Downloads active students' NEMIS/KEMIS fields (name, admission no., DOB, gender, county, guardian contact, etc.) for your school only. Field list is a best-effort match — verify against your school's KEMIS account before a real Ministry submission (see docs/audits/nemis-format-verified.md)."
-            className="px-4 py-2 rounded-md text-sm font-medium bg-white border border-slate-300 text-slate-700 hover:bg-slate-50 disabled:opacity-50"
+            loading={nemisExporting}
+            loadingText="Exporting…"
+            aria-describedby="nemis-export-note"
           >
-            {nemisExporting ? 'Exporting…' : '↓ Export for NEMIS'}
-          </button>
+            Export for NEMIS
+          </Button>
         </div>
       </div>
+      {/* Was a hover-only title tooltip, which phones and keyboards never see. */}
+      <p id="nemis-export-note" className="text-sm text-slate-600">
+        The NEMIS export covers active students in your school only. Its columns are a best-effort match,
+        so check them against your KEMIS account before a Ministry submission.
+      </p>
       {nemisError && <p role="alert" className="text-sm text-red-600">{nemisError}</p>}
 
       {/* Single enrol form */}
       {mode === 'single' && (
-        <form onSubmit={handleCreate} className="bg-white border border-slate-200 rounded-lg p-5 space-y-4 max-w-md">
-          {formError && <p role="alert" className="text-sm text-red-600">{formError}</p>}
-          <div>
-            <label htmlFor="student-full-name" className="block text-sm font-medium text-slate-700">Full name</label>
-            <input id="student-full-name" value={fullName} onChange={(e) => setFullName(e.target.value)} required
-              aria-label="Full name"
-              className="mt-1 block w-full rounded-md border border-slate-300 px-3 py-2 text-sm" />
+        <form onSubmit={handleCreate} noValidate className="bg-white border border-slate-200 rounded-lg p-5 space-y-4 max-w-xl">
+          <ErrorSummary errors={errors} labels={LABELS} ids={IDS} message={formError || null} />
+          <Field id={IDS.fullName} label={LABELS.fullName} error={errors.fullName} required>
+            {(p) => <input {...p} value={fullName} onChange={(e) => setFullName(e.target.value)} autoComplete="off" className={inputClass} />}
+          </Field>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <Field id={IDS.admissionNo} label={LABELS.admissionNo} error={errors.admissionNo} required>
+              {(p) => <input {...p} value={admissionNo} onChange={(e) => setAdmissionNo(e.target.value)} autoCapitalize="characters" spellCheck={false} className={inputClass} />}
+            </Field>
+            <Field id={IDS.classId} label={`${LABELS.classId} (optional)`} error={errors.classId}>
+              {(p) => (
+                <select {...p} value={classId} onChange={(e) => setClassId(e.target.value)} className={inputClass}>
+                  <option value="">Assign later</option>
+                  {classes.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+                </select>
+              )}
+            </Field>
           </div>
-          <div className="grid grid-cols-2 gap-3">
-            <div>
-              <label htmlFor="student-email" className="block text-sm font-medium text-slate-700">Email</label>
-              <input id="student-email" type="email" value={email} onChange={(e) => setEmail(e.target.value)}
-                aria-label="Email"
-                className="mt-1 block w-full rounded-md border border-slate-300 px-3 py-2 text-sm" />
-            </div>
-            <div>
-              <label htmlFor="student-phone" className="block text-sm font-medium text-slate-700">Phone</label>
-              <input id="student-phone" type="tel" value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="+254..."
-                aria-label="Phone"
-                className="mt-1 block w-full rounded-md border border-slate-300 px-3 py-2 text-sm" />
-            </div>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <Field id={IDS.gender} label={`${LABELS.gender} (optional)`} error={errors.gender}>
+              {(p) => (
+                <select {...p} value={gender} onChange={(e) => setGender(e.target.value)} className={inputClass}>
+                  <option value="">Not given</option>
+                  <option value="MALE">Male</option>
+                  <option value="FEMALE">Female</option>
+                  <option value="OTHER">Other</option>
+                </select>
+              )}
+            </Field>
+            <Field id={IDS.dateOfBirth} label={`${LABELS.dateOfBirth} (optional)`} error={errors.dateOfBirth}>
+              {(p) => <input {...p} type="date" max={todayIso()} value={dateOfBirth} onChange={(e) => setDateOfBirth(e.target.value)} className={inputClass} />}
+            </Field>
           </div>
-          <div className="grid grid-cols-2 gap-3">
-            <div>
-              <label htmlFor="student-admission-no" className="block text-sm font-medium text-slate-700">Admission no.</label>
-              <input id="student-admission-no" value={admissionNo} onChange={(e) => setAdmissionNo(e.target.value)} required
-                aria-label="Admission no."
-                className="mt-1 block w-full rounded-md border border-slate-300 px-3 py-2 text-sm" />
-            </div>
-            <div>
-              <label htmlFor="student-gender" className="block text-sm font-medium text-slate-700">Gender</label>
-              <select id="student-gender" value={gender} onChange={(e) => setGender(e.target.value)}
-                className="mt-1 block w-full rounded-md border border-slate-300 px-3 py-2 text-sm">
-                <option value="">—</option>
-                <option value="MALE">Male</option>
-                <option value="FEMALE">Female</option>
-                <option value="OTHER">Other</option>
-              </select>
-            </div>
-          </div>
-          <div>
-            <label htmlFor="student-class" className="block text-sm font-medium text-slate-700">Class</label>
-            <select id="student-class" value={classId} onChange={(e) => setClassId(e.target.value)}
-              className="mt-1 block w-full rounded-md border border-slate-300 px-3 py-2 text-sm">
-              <option value="">— Assign later —</option>
-              {classes.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
-            </select>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <Field id={IDS.email} label={`${LABELS.email} (optional)`} error={errors.email}>
+              {(p) => <input {...p} type="email" inputMode="email" autoCapitalize="none" spellCheck={false} value={email} onChange={(e) => setEmail(e.target.value)} className={inputClass} />}
+            </Field>
+            <Field id={IDS.phone} label={`${LABELS.phone} (optional)`} hint={PHONE_HINT} error={errors.phone}>
+              {(p) => <input {...p} type="tel" value={phone} onChange={(e) => setPhone(e.target.value)} className={inputClass} />}
+            </Field>
           </div>
 
-          <div className="border-t border-slate-100 pt-4">
-            <p className="text-xs font-medium text-slate-500 mb-2">
-              NEMIS details (optional)
-            </p>
-            <div className="grid grid-cols-2 gap-3">
-              <div>
-                <label htmlFor="student-birth-cert" className="block text-sm font-medium text-slate-700">Birth certificate no.</label>
-                <input id="student-birth-cert" value={birthCertificateNo} onChange={(e) => setBirthCertificateNo(e.target.value)}
-                  aria-label="Birth certificate no."
-                  className="mt-1 block w-full rounded-md border border-slate-300 px-3 py-2 text-sm" />
-              </div>
-              <div>
-                <label htmlFor="student-nationality" className="block text-sm font-medium text-slate-700">Nationality</label>
-                <input id="student-nationality" value={nationality} onChange={(e) => setNationality(e.target.value)}
-                  aria-label="Nationality"
-                  className="mt-1 block w-full rounded-md border border-slate-300 px-3 py-2 text-sm" />
-              </div>
-              <div>
-                <label htmlFor="student-county" className="block text-sm font-medium text-slate-700">County</label>
-                <input id="student-county" value={county} onChange={(e) => setCounty(e.target.value)}
-                  aria-label="County"
-                  className="mt-1 block w-full rounded-md border border-slate-300 px-3 py-2 text-sm" />
-              </div>
-              <div>
-                <label htmlFor="student-sub-county" className="block text-sm font-medium text-slate-700">Sub-county</label>
-                <input id="student-sub-county" value={subCounty} onChange={(e) => setSubCounty(e.target.value)}
-                  aria-label="Sub-county"
-                  className="mt-1 block w-full rounded-md border border-slate-300 px-3 py-2 text-sm" />
-              </div>
+          <fieldset className="border-t border-slate-200 pt-4 space-y-3">
+            <legend className="text-sm font-medium text-slate-700 pr-2">NEMIS details (optional)</legend>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <Field id={IDS.birthCertificateNo} label={LABELS.birthCertificateNo} error={errors.birthCertificateNo}>
+                {(p) => <input {...p} value={birthCertificateNo} onChange={(e) => setBirthCertificateNo(e.target.value)} spellCheck={false} className={inputClass} />}
+              </Field>
+              <Field id={IDS.nationality} label={LABELS.nationality} error={errors.nationality}>
+                {(p) => <input {...p} value={nationality} onChange={(e) => setNationality(e.target.value)} placeholder="Kenyan" className={inputClass} />}
+              </Field>
+              <Field id={IDS.county} label={LABELS.county} error={errors.county}>
+                {(p) => <input {...p} value={county} onChange={(e) => setCounty(e.target.value)} className={inputClass} />}
+              </Field>
+              <Field id={IDS.subCounty} label={LABELS.subCounty} error={errors.subCounty}>
+                {(p) => <input {...p} value={subCounty} onChange={(e) => setSubCounty(e.target.value)} className={inputClass} />}
+              </Field>
             </div>
-            <p className="text-xs text-slate-500 mt-2">
-              UPI number and special-needs notes aren&apos;t collected here yet — use the NEMIS export&apos;s notes for how to add them for now.
+            <p className="text-sm text-slate-600">
+              UPI number and special-needs notes aren&apos;t collected here yet. The NEMIS export&apos;s notes explain how to add them for now.
             </p>
-          </div>
+          </fieldset>
 
-          <button type="submit" disabled={formLoading}
-            className="bg-slate-900 text-white px-4 py-2 rounded-md text-sm disabled:opacity-50">
-            {formLoading ? 'Enrolling…' : 'Enrol student'}
-          </button>
+          <Button type="submit" loading={formLoading} loadingText="Enrolling…">Enrol student</Button>
         </form>
       )}
 
       {/* Bulk import form */}
       {mode === 'bulk' && (
-        <form onSubmit={handleImport} className="bg-white border border-slate-200 rounded-lg p-5 space-y-4">
+        <form onSubmit={handleImport} noValidate className="bg-white border border-slate-200 rounded-lg p-5 space-y-4">
           <div>
             <p className="text-sm font-medium text-slate-700 mb-1">CSV format</p>
             <pre className="text-xs bg-slate-50 border border-slate-200 rounded px-3 py-2 whitespace-pre-wrap font-mono">
@@ -305,7 +316,7 @@ export default function StudentsClient({
             </p>
           </div>
           <div>
-            <label htmlFor="students-bulk-csv" className="block text-xs font-medium text-slate-600 mb-1">Paste CSV</label>
+            <label htmlFor="students-bulk-csv" className="block text-sm font-medium text-slate-800 mb-1">Paste CSV</label>
             <textarea
               id="students-bulk-csv"
               aria-label="Paste CSV"
@@ -313,8 +324,8 @@ export default function StudentsClient({
               onChange={(e) => setCsv(e.target.value)}
               rows={10}
               placeholder={SAMPLE_CSV}
-              className="block w-full rounded border border-slate-300 px-3 py-2 text-sm font-mono"
-              required
+              className={`${inputClass} font-mono`}
+              aria-invalid={importError && !csv.trim() ? true : undefined}
             />
           </div>
           {importError && <p role="alert" className="text-sm text-red-600 bg-red-50 rounded px-3 py-2">{importError}</p>}
@@ -345,13 +356,7 @@ export default function StudentsClient({
               )}
             </div>
           )}
-          <button
-            type="submit"
-            disabled={importing}
-            className="bg-slate-900 text-white px-4 py-2 rounded text-sm disabled:opacity-50"
-          >
-            {importing ? 'Importing…' : 'Import students'}
-          </button>
+          <Button type="submit" loading={importing} loadingText="Importing…">Import students</Button>
         </form>
       )}
 
