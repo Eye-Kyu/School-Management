@@ -5,6 +5,13 @@ import { useRouter } from 'next/navigation';
 import { apiFetch } from '@/lib/api';
 import { CreateDepartmentInput } from '@school-manager/types';
 import { useConfirm, useToast } from '@/components/ui/Feedback';
+import { Field, inputClass } from '@/components/ui/Field';
+import { ErrorSummary } from '@/components/ui/ErrorSummary';
+import { Button } from '@/components/ui/Button';
+import { fieldErrors, type FieldErrors } from '@/lib/forms/fieldErrors';
+
+const LABELS = { name: 'Name', description: 'Description' };
+const IDS = { name: 'department-name', description: 'department-description' };
 
 type DepartmentRow = {
   id: string; name: string; description: string | null; teacher_count: number;
@@ -18,13 +25,13 @@ export default function DepartmentsClient({ initialDepartments, teachers }: { in
   const [showForm, setShowForm] = useState(false);
   const [name, setName] = useState('');
   const [description, setDescription] = useState('');
-  const [error, setError] = useState('');
+  const [errors, setErrors] = useState<FieldErrors>({});
+  const [serverError, setServerError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [savingHeadFor, setSavingHeadFor] = useState<string | null>(null);
 
   async function handleSetHead(department: DepartmentRow, teacherUserId: string) {
     setSavingHeadFor(department.id);
-    setError('');
     const value = teacherUserId || null;
     try {
       await apiFetch(`/departments/${department.id}/head`, { method: 'PATCH', body: JSON.stringify({ teacherUserId: value }) });
@@ -32,7 +39,7 @@ export default function DepartmentsClient({ initialDepartments, teachers }: { in
       setDepartments((prev) => prev.map((d) => (d.id === department.id ? { ...d, department_head_user_id: value, head_name: headName } : d)));
       router.refresh();
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to set department head');
+      toast.error(err instanceof Error ? err.message : 'Could not change the department head');
     } finally {
       setSavingHeadFor(null);
     }
@@ -40,9 +47,16 @@ export default function DepartmentsClient({ initialDepartments, teachers }: { in
 
   async function handleCreate(e: React.FormEvent) {
     e.preventDefault();
-    setError('');
-    const result = CreateDepartmentInput.safeParse({ name, description: description || undefined });
-    if (!result.success) { setError(result.error.issues[0]?.message ?? 'Invalid'); return; }
+    setServerError(null);
+    const result = CreateDepartmentInput.safeParse({ name: name.trim(), description: description.trim() || undefined });
+    if (!result.success) {
+      setErrors(fieldErrors(result.error, {
+        name: 'Enter a department name, e.g. Mathematics',
+        description: 'Keep the description under 1,000 characters',
+      }));
+      return;
+    }
+    setErrors({});
 
     setLoading(true);
     try {
@@ -52,9 +66,10 @@ export default function DepartmentsClient({ initialDepartments, teachers }: { in
       });
       setDepartments((prev) => [...prev, { ...created, teacher_count: 0, department_head_user_id: null, head_name: null }].sort((a, b) => a.name.localeCompare(b.name)));
       setShowForm(false); setName(''); setDescription('');
+      toast.success(`${created.name} added`);
       router.refresh();
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed');
+      setServerError(err instanceof Error ? err.message : 'Could not create the department. Please try again.');
     } finally { setLoading(false); }
   }
 
@@ -67,33 +82,29 @@ export default function DepartmentsClient({ initialDepartments, teachers }: { in
       await apiFetch(`/departments/${id}`, { method: 'DELETE' });
       setDepartments((prev) => prev.filter((d) => d.id !== id));
       router.refresh();
-    } catch (err) { toast.error(err instanceof Error ? err.message : 'Failed'); }
+    } catch (err) { toast.error(err instanceof Error ? err.message : 'Could not delete the department'); }
   }
 
   return (
     <div className="space-y-4">
-      <button onClick={() => setShowForm((v) => !v)}
-        className="bg-slate-900 text-white px-4 py-2 rounded-md text-sm font-medium hover:bg-slate-700">
-        {showForm ? 'Cancel' : '+ Add department'}
-      </button>
+      <Button
+        variant={showForm ? 'secondary' : 'primary'}
+        aria-expanded={showForm}
+        onClick={() => { setShowForm((v) => !v); setErrors({}); setServerError(null); }}
+      >
+        {showForm ? 'Cancel' : 'Add department'}
+      </Button>
 
       {showForm && (
-        <form onSubmit={handleCreate} className="bg-white border border-slate-200 rounded-lg p-5 space-y-4 max-w-md">
-          {error && <p className="text-sm text-red-600">{error}</p>}
-          <div>
-            <label className="block text-sm font-medium text-slate-700">Name</label>
-            <input value={name} onChange={(e) => setName(e.target.value)} required placeholder="Mathematics"
-              className="mt-1 block w-full rounded-md border border-slate-300 px-3 py-2 text-sm" />
-          </div>
-          <div>
-            <label className="block text-sm font-medium text-slate-700">Description (optional)</label>
-            <textarea value={description} onChange={(e) => setDescription(e.target.value)} rows={2}
-              className="mt-1 block w-full rounded-md border border-slate-300 px-3 py-2 text-sm resize-none" />
-          </div>
-          <button type="submit" disabled={loading}
-            className="bg-slate-900 text-white px-4 py-2 rounded-md text-sm disabled:opacity-50">
-            {loading ? 'Creating…' : 'Create department'}
-          </button>
+        <form onSubmit={handleCreate} noValidate className="bg-white border border-slate-200 rounded-lg p-5 space-y-4 max-w-md">
+          <ErrorSummary errors={errors} labels={LABELS} ids={IDS} message={serverError} />
+          <Field id={IDS.name} label={LABELS.name} error={errors.name} required>
+            {(p) => <input {...p} value={name} onChange={(e) => setName(e.target.value)} placeholder="Mathematics" className={inputClass} />}
+          </Field>
+          <Field id={IDS.description} label={`${LABELS.description} (optional)`} error={errors.description}>
+            {(p) => <textarea {...p} value={description} onChange={(e) => setDescription(e.target.value)} rows={2} className={`${inputClass} resize-y`} />}
+          </Field>
+          <Button type="submit" loading={loading} loadingText="Creating…">Create department</Button>
         </form>
       )}
 
@@ -104,7 +115,7 @@ export default function DepartmentsClient({ initialDepartments, teachers }: { in
           {departments.map((d) => {
             const eligibleTeachers = teachers.filter((t) => t.departmentId === d.id);
             return (
-              <div key={d.id} className="flex items-center justify-between px-5 py-3 gap-4">
+              <div key={d.id} className="flex flex-wrap items-center justify-between px-5 py-3 gap-x-4 gap-y-2">
                 <div className="min-w-0">
                   <p className="font-medium text-sm">{d.name}</p>
                   <p className="text-xs text-slate-500">
@@ -114,12 +125,14 @@ export default function DepartmentsClient({ initialDepartments, teachers }: { in
                 </div>
                 <div className="flex items-center gap-3 shrink-0">
                   <div className="flex items-center gap-1.5">
-                    <label className="text-xs text-slate-500">Head:</label>
+                    <label htmlFor={`dept-head-${d.id}`} className="text-sm text-slate-600">Head</label>
                     <select
+                      id={`dept-head-${d.id}`}
+                      aria-busy={savingHeadFor === d.id || undefined}
                       value={d.department_head_user_id ?? ''}
                       onChange={(e) => handleSetHead(d, e.target.value)}
                       disabled={savingHeadFor === d.id}
-                      className="text-xs rounded-md border border-slate-300 px-2 py-1 disabled:opacity-50"
+                      className="min-h-9 text-base sm:text-sm rounded-lg border border-slate-300 bg-white px-2 disabled:opacity-50"
                     >
                       <option value="">None</option>
                       {eligibleTeachers.map((t) => (
@@ -127,8 +140,8 @@ export default function DepartmentsClient({ initialDepartments, teachers }: { in
                       ))}
                     </select>
                   </div>
-                  <button onClick={() => handleDelete(d.id)}
-                    className="text-xs text-slate-400 hover:text-red-600 transition-colors">Delete</button>
+                  <button onClick={() => handleDelete(d.id)} aria-label={`Delete ${d.name}`}
+                    className="min-h-9 px-2 rounded-lg text-sm text-slate-600 hover:text-rose-700 hover:bg-rose-50 transition-colors">Delete</button>
                 </div>
               </div>
             );

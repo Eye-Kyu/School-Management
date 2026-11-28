@@ -10,6 +10,7 @@ import { Field, inputClass } from '@/components/ui/Field';
 import { ErrorSummary } from '@/components/ui/ErrorSummary';
 import { Button } from '@/components/ui/Button';
 import { fieldErrors, type FieldErrors } from '@/lib/forms/fieldErrors';
+import { todayLocalIso as todayIso } from '@/lib/forms/localDateTime';
 import { normalizePhone, PHONE_HINT } from '@/lib/forms/phone';
 
 const LABELS = {
@@ -22,11 +23,6 @@ const IDS = {
   gender: 'student-gender', dateOfBirth: 'student-dob', classId: 'student-class',
   birthCertificateNo: 'student-birth-cert', nationality: 'student-nationality', county: 'student-county', subCounty: 'student-sub-county',
 };
-
-function todayIso() {
-  const d = new Date();
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-}
 
 type StudentRow = {
   id: string;

@@ -7,6 +7,23 @@ import { CreateTimetableSlotInput } from '@school-manager/types';
 import { DAYS, DAY_LABELS, formatTime } from '@/lib/utils/days';
 import { useConfirm, useToast } from '@/components/ui/Feedback';
 import { Icon } from '@/components/ui/Icon';
+import { Field, inputClass } from '@/components/ui/Field';
+import { ErrorSummary } from '@/components/ui/ErrorSummary';
+import { Button } from '@/components/ui/Button';
+import { fieldErrors, type FieldErrors } from '@/lib/forms/fieldErrors';
+
+const LABELS = {
+  classId: 'Class', subjectId: 'Subject', teacherId: 'Teacher', dayOfWeek: 'Day',
+  startTime: 'Start time', endTime: 'End time', room: 'Room',
+};
+const IDS = {
+  classId: 'slot-class', subjectId: 'slot-subject', teacherId: 'slot-teacher', dayOfWeek: 'slot-day',
+  startTime: 'slot-start', endTime: 'slot-end', room: 'slot-room',
+};
+const DAY_NAMES: Record<string, string> = {
+  MONDAY: 'Monday', TUESDAY: 'Tuesday', WEDNESDAY: 'Wednesday', THURSDAY: 'Thursday', FRIDAY: 'Friday',
+  SATURDAY: 'Saturday', SUNDAY: 'Sunday',
+};
 
 type Slot = {
   id: string; day_of_week: string; start_time: string; end_time: string; room: string | null;
@@ -37,7 +54,8 @@ export default function TimetableClient({
   const [startTime, setStartTime] = useState('');
   const [endTime, setEndTime] = useState('');
   const [room, setRoom] = useState('');
-  const [error, setError] = useState('');
+  const [errors, setErrors] = useState<FieldErrors>({});
+  const [serverError, setServerError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
 
   const displayed = filterClass ? slots.filter((s) => s.class.id === filterClass) : slots;
@@ -47,14 +65,25 @@ export default function TimetableClient({
 
   async function handleCreate(e: React.FormEvent) {
     e.preventDefault();
-    setError('');
+    setServerError(null);
     const result = CreateTimetableSlotInput.safeParse({
       classId, subjectId, teacherId,
       dayOfWeek: day,
       startTime, endTime,
-      room: room || undefined,
+      room: room.trim() || undefined,
     });
-    if (!result.success) { setError(result.error.issues[0]?.message ?? 'Invalid'); return; }
+    if (!result.success) {
+      setErrors(fieldErrors(result.error, {
+        classId: 'Choose a class',
+        subjectId: 'Choose a subject',
+        teacherId: 'Choose a teacher',
+        startTime: 'Enter a start time',
+        // The schema's refine sits on endTime: blank, or not after the start.
+        endTime: () => (endTime ? 'The end time must be after the start time' : 'Enter an end time'),
+      }));
+      return;
+    }
+    setErrors({});
 
     setLoading(true);
     try {
@@ -69,9 +98,10 @@ export default function TimetableClient({
       setShowForm(false);
       setClassId(''); setSubjectId(''); setTeacherId('');
       setDay('MONDAY'); setStartTime(''); setEndTime(''); setRoom('');
+      toast.success(`${created.subject?.name ?? 'Lesson'} added on ${DAY_NAMES[created.day_of_week] ?? created.day_of_week}`);
       router.refresh();
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed');
+      setServerError(err instanceof Error ? err.message : 'Could not add the slot. Please try again.');
     } finally { setLoading(false); }
   }
 
@@ -84,113 +114,107 @@ export default function TimetableClient({
       await apiFetch(`/timetable/${id}`, { method: 'DELETE' });
       setSlots((prev) => prev.filter((s) => s.id !== id));
       router.refresh();
-    } catch (err) { toast.error(err instanceof Error ? err.message : 'Failed'); }
+    } catch (err) { toast.error(err instanceof Error ? err.message : 'Could not remove the slot'); }
   }
 
   return (
     <div className="space-y-5">
       {/* Controls */}
       <div className="flex flex-wrap items-center gap-3">
+        <label htmlFor="timetable-filter-class" className="sr-only">Show class</label>
         <select
+          id="timetable-filter-class"
           value={filterClass}
           onChange={(e) => setFilterClass(e.target.value)}
-          className="rounded-md border border-slate-300 px-3 py-2 text-sm"
+          className="min-h-10 rounded-lg border border-slate-300 bg-white px-3 text-base sm:text-sm"
         >
           <option value="">All classes</option>
           {classes.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
         </select>
-        <button
-          onClick={() => setShowForm((v) => !v)}
-          className="bg-slate-900 text-white px-4 py-2 rounded-md text-sm font-medium hover:bg-slate-700"
+        <Button
+          variant={showForm ? 'secondary' : 'primary'}
+          aria-expanded={showForm}
+          onClick={() => { setShowForm((v) => !v); setErrors({}); setServerError(null); }}
         >
-          {showForm ? 'Cancel' : '+ Add slot'}
-        </button>
+          {showForm ? 'Cancel' : 'Add slot'}
+        </Button>
       </div>
 
       {/* Add slot form */}
       {showForm && (
-        <form onSubmit={handleCreate} className="bg-white border border-slate-200 rounded-lg p-5 space-y-4 max-w-lg">
-          <h3 className="font-medium text-sm">New timetable slot</h3>
-          {error && <p className="text-sm text-red-600 bg-red-50 rounded px-3 py-2">{error}</p>}
-          <div className="grid grid-cols-2 gap-3">
-            <div>
-              <label className="block text-xs font-medium text-slate-600 mb-1">Class</label>
-              <select value={classId} onChange={(e) => setClassId(e.target.value)} required
-                className="block w-full rounded border border-slate-300 px-2 py-1.5 text-sm">
-                <option value="">—</option>
-                {classes.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
-              </select>
-            </div>
-            <div>
-              <label className="block text-xs font-medium text-slate-600 mb-1">Subject</label>
-              <select value={subjectId} onChange={(e) => setSubjectId(e.target.value)} required
-                className="block w-full rounded border border-slate-300 px-2 py-1.5 text-sm">
-                <option value="">—</option>
-                {subjects.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
-              </select>
-            </div>
-            <div>
-              <label className="block text-xs font-medium text-slate-600 mb-1">Teacher</label>
-              <select value={teacherId} onChange={(e) => setTeacherId(e.target.value)} required
-                className="block w-full rounded border border-slate-300 px-2 py-1.5 text-sm">
-                <option value="">—</option>
-                {teachers.map((t) => <option key={t.id} value={t.id}>{t.user.full_name}</option>)}
-              </select>
-            </div>
-            <div>
-              <label className="block text-xs font-medium text-slate-600 mb-1">Day</label>
-              <select value={day} onChange={(e) => setDay(e.target.value)} required
-                className="block w-full rounded border border-slate-300 px-2 py-1.5 text-sm">
-                {DAYS.map((d) => <option key={d} value={d}>{d}</option>)}
-              </select>
-            </div>
-            <div>
-              <label className="block text-xs font-medium text-slate-600 mb-1">Start time</label>
-              <input type="time" value={startTime} onChange={(e) => setStartTime(e.target.value)} required
-                className="block w-full rounded border border-slate-300 px-2 py-1.5 text-sm" />
-            </div>
-            <div>
-              <label className="block text-xs font-medium text-slate-600 mb-1">End time</label>
-              <input type="time" value={endTime} onChange={(e) => setEndTime(e.target.value)} required
-                className="block w-full rounded border border-slate-300 px-2 py-1.5 text-sm" />
-            </div>
-            <div>
-              <label className="block text-xs font-medium text-slate-600 mb-1">Room (optional)</label>
-              <input value={room} onChange={(e) => setRoom(e.target.value)} placeholder="Lab 1"
-                className="block w-full rounded border border-slate-300 px-2 py-1.5 text-sm" />
-            </div>
+        <form onSubmit={handleCreate} noValidate className="bg-white border border-slate-200 rounded-lg p-5 space-y-4 max-w-lg">
+          <h3 className="font-medium text-base">New timetable slot</h3>
+          <ErrorSummary errors={errors} labels={LABELS} ids={IDS} message={serverError} />
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <Field id={IDS.classId} label={LABELS.classId} error={errors.classId} required>
+              {(p) => (
+                <select {...p} value={classId} onChange={(e) => setClassId(e.target.value)} className={inputClass}>
+                  <option value="">Choose a class</option>
+                  {classes.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+                </select>
+              )}
+            </Field>
+            <Field id={IDS.subjectId} label={LABELS.subjectId} error={errors.subjectId} required>
+              {(p) => (
+                <select {...p} value={subjectId} onChange={(e) => setSubjectId(e.target.value)} className={inputClass}>
+                  <option value="">Choose a subject</option>
+                  {subjects.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
+                </select>
+              )}
+            </Field>
+            <Field id={IDS.teacherId} label={LABELS.teacherId} error={errors.teacherId} required>
+              {(p) => (
+                <select {...p} value={teacherId} onChange={(e) => setTeacherId(e.target.value)} className={inputClass}>
+                  <option value="">Choose a teacher</option>
+                  {teachers.map((t) => <option key={t.id} value={t.id}>{t.user.full_name}</option>)}
+                </select>
+              )}
+            </Field>
+            <Field id={IDS.dayOfWeek} label={LABELS.dayOfWeek} error={errors.dayOfWeek} required>
+              {(p) => (
+                <select {...p} value={day} onChange={(e) => setDay(e.target.value)} className={inputClass}>
+                  {DAYS.map((d) => <option key={d} value={d}>{DAY_NAMES[d] ?? d}</option>)}
+                </select>
+              )}
+            </Field>
+            <Field id={IDS.startTime} label={LABELS.startTime} error={errors.startTime} required>
+              {(p) => <input {...p} type="time" value={startTime} onChange={(e) => setStartTime(e.target.value)} className={inputClass} />}
+            </Field>
+            <Field id={IDS.endTime} label={LABELS.endTime} error={errors.endTime} required>
+              {(p) => <input {...p} type="time" min={startTime || undefined} value={endTime} onChange={(e) => setEndTime(e.target.value)} className={inputClass} />}
+            </Field>
+            <Field id={IDS.room} label={`${LABELS.room} (optional)`} error={errors.room}>
+              {(p) => <input {...p} value={room} onChange={(e) => setRoom(e.target.value)} placeholder="Lab 1" className={inputClass} />}
+            </Field>
           </div>
-          <button type="submit" disabled={loading}
-            className="bg-slate-900 text-white px-4 py-2 rounded text-sm disabled:opacity-50">
-            {loading ? 'Adding…' : 'Add slot'}
-          </button>
+          <Button type="submit" loading={loading} loadingText="Adding…">Add slot</Button>
         </form>
       )}
 
       {/* Weekly grid */}
       {DAYS.map((d) => (
         <div key={d}>
-          <h3 className="text-xs font-semibold text-slate-500 mb-2">
-            {DAY_LABELS[d]}
+          <h3 className="text-sm font-semibold text-slate-700 mb-2">
+            {DAY_NAMES[d] ?? DAY_LABELS[d]}
           </h3>
           {byDay[d]?.length === 0 ? (
-            <p className="text-sm text-slate-400 ml-2">—</p>
+            <p className="text-sm text-slate-500 ml-2">No lessons</p>
           ) : (
             <div className="space-y-1.5">
               {byDay[d]?.map((slot) => (
                 <div key={slot.id}
                   className="flex items-center justify-between bg-white border border-slate-200
                              rounded-lg px-4 py-2.5 text-sm">
-                  <div className="flex items-center gap-4">
-                    <span className="text-slate-500 w-28 shrink-0">
+                  <div className="flex flex-wrap items-baseline gap-x-4 gap-y-0.5 min-w-0">
+                    <span className="text-slate-600 sm:w-28 shrink-0 tabular-nums">
                       {formatTime(slot.start_time)} – {formatTime(slot.end_time)}
                     </span>
                     <span className="font-medium">{slot.subject.name}</span>
-                    <span className="text-slate-500">{slot.class.name}</span>
-                    <span className="text-slate-400 text-xs">{slot.teacher.user.full_name}</span>
-                    {slot.room && <span className="text-xs text-slate-400">{slot.room}</span>}
+                    <span className="text-slate-600">{slot.class.name}</span>
+                    <span className="text-slate-500 text-xs">{slot.teacher.user.full_name}</span>
+                    {slot.room && <span className="text-xs text-slate-500">{slot.room}</span>}
                   </div>
-                  <button onClick={() => handleDelete(slot.id)} aria-label="Remove timetable slot"
+                  <button onClick={() => handleDelete(slot.id)} aria-label={`Remove ${slot.subject.name}, ${slot.class.name}, ${DAY_NAMES[d] ?? d} ${formatTime(slot.start_time)}`}
                     className="-my-2 ml-2 p-2 rounded-lg text-slate-500 hover:text-red-600 transition-colors">
                     <Icon name="x" />
                   </button>

@@ -9,6 +9,10 @@
 //   toast.success('Event deleted');
 //   toast.error(err instanceof Error ? err.message : 'Delete failed');
 //
+//   const prompt = usePrompt();   // replaces window.prompt
+//   const reason = await prompt({ title: 'Revoke this prefect?', label: 'Reason (optional)' });
+//   if (reason === null) return;  // cancelled; '' means confirmed with nothing typed
+//
 // The dialog follows RetagModal.tsx's overlay shape (CLAUDE.md §9), plus what
 // the hand-rolled modals lack: labelled role="dialog", Escape to cancel, Tab
 // kept inside the dialog, and focus returned to the triggering control.
@@ -41,6 +45,19 @@ export type ConfirmOptions = {
   tone?: 'default' | 'danger';
 };
 
+export type PromptOptions = ConfirmOptions & {
+  /** Visible label for the text box. */
+  label: string;
+  placeholder?: string;
+  /** Confirm stays clickable; an empty value shows an error instead. */
+  required?: boolean;
+  defaultValue?: string;
+  maxLength?: number;
+};
+
+type DialogResult = { ok: boolean; value: string };
+type Pending = ConfirmOptions & { input?: Omit<PromptOptions, keyof ConfirmOptions>; resolve: (r: DialogResult) => void };
+
 type ToastApi = {
   success: (message: string) => void;
   error: (message: string) => void;
@@ -50,6 +67,7 @@ type ToastApi = {
 type FeedbackContextValue = {
   toast: ToastApi;
   confirm: (opts: ConfirmOptions) => Promise<boolean>;
+  prompt: (opts: PromptOptions) => Promise<string | null>;
 };
 
 const FeedbackContext = createContext<FeedbackContextValue | null>(null);
@@ -62,6 +80,7 @@ const fallback: FeedbackContextValue = {
   },
   confirm: async (o) =>
     typeof window !== 'undefined' && window.confirm(o.body ? `${o.title}\n\n${o.body}` : o.title),
+  prompt: async (o) => (typeof window !== 'undefined' ? window.prompt(o.label, o.defaultValue) : null),
 };
 
 export function useToast(): ToastApi {
@@ -72,11 +91,16 @@ export function useConfirm(): (opts: ConfirmOptions) => Promise<boolean> {
   return (useContext(FeedbackContext) ?? fallback).confirm;
 }
 
+/** Resolves to the typed text, '' if left blank, or null when cancelled. */
+export function usePrompt(): (opts: PromptOptions) => Promise<string | null> {
+  return (useContext(FeedbackContext) ?? fallback).prompt;
+}
+
 const TOAST_MS: Record<ToastTone, number> = { success: 4000, info: 5000, error: 7000 };
 
 export function FeedbackProvider({ children }: { children: React.ReactNode }) {
   const [toasts, setToasts] = useState<ToastItem[]>([]);
-  const [pending, setPending] = useState<(ConfirmOptions & { resolve: (ok: boolean) => void }) | null>(null);
+  const [pending, setPending] = useState<Pending | null>(null);
   const nextId = useRef(1);
 
   const dismiss = useCallback((id: number) => {
@@ -90,14 +114,21 @@ export function FeedbackProvider({ children }: { children: React.ReactNode }) {
     window.setTimeout(() => dismiss(id), TOAST_MS[tone]);
   }, [dismiss]);
 
-  const confirm = useCallback((opts: ConfirmOptions) => {
-    return new Promise<boolean>((resolve) => {
-      setPending((prev) => {
-        prev?.resolve(false); // a second confirm supersedes an open one
-        return { ...opts, resolve };
-      });
+  const open = useCallback((next: Pending) => {
+    setPending((prev) => {
+      prev?.resolve({ ok: false, value: '' }); // a second dialog supersedes an open one
+      return next;
     });
   }, []);
+
+  const confirm = useCallback((opts: ConfirmOptions) => new Promise<boolean>((resolve) => {
+    open({ ...opts, resolve: (r) => resolve(r.ok) });
+  }), [open]);
+
+  const prompt = useCallback(({ label, placeholder, required, defaultValue, maxLength, ...opts }: PromptOptions) =>
+    new Promise<string | null>((resolve) => {
+      open({ ...opts, input: { label, placeholder, required, defaultValue, maxLength }, resolve: (r) => resolve(r.ok ? r.value.trim() : null) });
+    }), [open]);
 
   const value = useMemo<FeedbackContextValue>(() => ({
     toast: {
@@ -106,7 +137,8 @@ export function FeedbackProvider({ children }: { children: React.ReactNode }) {
       info: (m) => push('info', m),
     },
     confirm,
-  }), [push, confirm]);
+    prompt,
+  }), [push, confirm, prompt]);
 
   return (
     <FeedbackContext.Provider value={value}>
@@ -115,8 +147,8 @@ export function FeedbackProvider({ children }: { children: React.ReactNode }) {
       {pending && (
         <ConfirmDialog
           {...pending}
-          onDone={(ok) => {
-            pending.resolve(ok);
+          onDone={(ok, value = '') => {
+            pending.resolve({ ok, value });
             setPending(null);
           }}
         />
@@ -161,25 +193,40 @@ function ConfirmDialog({
   confirmLabel = 'Confirm',
   cancelLabel = 'Cancel',
   tone = 'default',
+  input,
   onDone,
-}: ConfirmOptions & { onDone: (ok: boolean) => void }) {
+}: ConfirmOptions & { input?: Pending['input']; onDone: (ok: boolean, value?: string) => void }) {
   const titleId = useId();
   const bodyId = useId();
+  const inputId = useId();
   const panelRef = useRef<HTMLDivElement>(null);
   const cancelRef = useRef<HTMLButtonElement>(null);
   const confirmRef = useRef<HTMLButtonElement>(null);
+  const inputRef = useRef<HTMLTextAreaElement>(null);
+  const [value, setValue] = useState(input?.defaultValue ?? '');
+  const [inputError, setInputError] = useState('');
+
+  function submit() {
+    if (input?.required && !value.trim()) {
+      setInputError(`Enter ${input.label.toLowerCase()}`);
+      inputRef.current?.focus();
+      return;
+    }
+    onDone(true, value);
+  }
 
   useEffect(() => {
     const returnTo = document.activeElement as HTMLElement | null;
-    // Destructive actions start on Cancel, so a stray Enter doesn't delete.
-    (tone === 'danger' ? cancelRef : confirmRef).current?.focus();
+    // A prompt starts in its text box; destructive confirms start on Cancel,
+    // so a stray Enter doesn't delete.
+    (input ? inputRef : tone === 'danger' ? cancelRef : confirmRef).current?.focus();
 
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
         e.preventDefault();
         onDone(false);
       } else if (e.key === 'Tab') {
-        const items = [cancelRef.current, confirmRef.current].filter(Boolean) as HTMLElement[];
+        const items = [inputRef.current, cancelRef.current, confirmRef.current].filter(Boolean) as HTMLElement[];
         const i = items.indexOf(document.activeElement as HTMLElement);
         e.preventDefault();
         items[(i + (e.shiftKey ? items.length - 1 : 1)) % items.length]?.focus();
@@ -212,6 +259,31 @@ function ConfirmDialog({
           <h2 id={titleId} className="text-lg font-semibold text-slate-800">{title}</h2>
           {body && <p id={bodyId} className="text-sm text-slate-600 mt-1 whitespace-pre-line">{body}</p>}
         </div>
+        {input && (
+          <div className="space-y-1">
+            <label htmlFor={inputId} className="block text-sm font-medium text-slate-800">
+              {input.label}
+              {input.required && <span className="text-rose-600" aria-hidden="true"> *</span>}
+            </label>
+            <textarea
+              ref={inputRef}
+              aria-label={input.label}
+              id={inputId}
+              rows={3}
+              value={value}
+              maxLength={input.maxLength}
+              placeholder={input.placeholder}
+              required={input.required}
+              aria-invalid={inputError ? true : undefined}
+              aria-describedby={inputError ? `${inputId}-error` : undefined}
+              onChange={(e) => { setValue(e.target.value); setInputError(''); }}
+              // Ctrl/Cmd+Enter confirms; plain Enter is a new line.
+              onKeyDown={(e) => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); submit(); } }}
+              className="w-full rounded-lg border border-slate-300 px-3 py-2 text-base sm:text-sm focus:border-slate-500 focus:outline-none focus:ring-2 focus:ring-slate-300 aria-[invalid=true]:border-rose-500"
+            />
+            {inputError && <p id={`${inputId}-error`} className="text-sm text-rose-700">{inputError}</p>}
+          </div>
+        )}
         <div className="flex justify-end gap-2 pt-2">
           <button
             ref={cancelRef}
@@ -224,7 +296,7 @@ function ConfirmDialog({
           <button
             ref={confirmRef}
             type="button"
-            onClick={() => onDone(true)}
+            onClick={submit}
             className={`px-4 py-2 rounded-lg text-white text-sm font-medium ${
               tone === 'danger' ? 'bg-rose-600 hover:bg-rose-700' : 'bg-slate-900 hover:bg-slate-700'
             }`}

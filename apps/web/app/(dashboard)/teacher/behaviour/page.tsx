@@ -4,10 +4,21 @@ import { useState, useEffect } from 'react';
 import { createClient } from '@/lib/supabase/client';
 import { apiFetch } from '@/lib/api';
 import BackButton from '@/components/BackButton';
+import { Field, inputClass } from '@/components/ui/Field';
+import { ErrorSummary } from '@/components/ui/ErrorSummary';
+import { Button } from '@/components/ui/Button';
+import { useToast } from '@/components/ui/Feedback';
+import type { FieldErrors } from '@/lib/forms/fieldErrors';
+import { todayLocalIso } from '@/lib/forms/localDateTime';
 
 type Student = { id: string; full_name: string; class_id: string; class_name: string };
 type Point = { id: string; category: string; points: number; reason: string; date: string; student_id: string };
 const REASON_CATEGORIES = ['academic', 'attendance', 'citizenship', 'leadership', 'other'] as const;
+const LABELS = { studentId: 'Student', points: 'Points', reason: 'Reason' };
+const IDS = { studentId: 'bp-student', points: 'bp-points', reason: 'bp-reason' };
+
+const formatDay = (iso: string) =>
+  new Date(`${iso}T00:00`).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
 
 export default function TeacherBehaviourPage() {
   const supabase = createClient();
@@ -21,6 +32,10 @@ export default function TeacherBehaviourPage() {
   const [saving, setSaving] = useState(false);
   const [teacherId, setTeacherId] = useState('');
   const [userId, setUserId] = useState('');
+  const [loaded, setLoaded] = useState(false);
+  const [errors, setErrors] = useState<FieldErrors>({});
+  const [serverError, setServerError] = useState<string | null>(null);
+  const toast = useToast();
 
   useEffect(() => {
     (async () => {
@@ -58,16 +73,26 @@ export default function TeacherBehaviourPage() {
         .eq('teacher_id', teacher?.id ?? '')
         .order('date', { ascending: false }).limit(50);
       setPoints((bp ?? []) as Point[]);
+      setLoaded(true);
     })();
   }, []);
 
   async function handleLog(e: React.FormEvent) {
     e.preventDefault();
+    setServerError(null);
+    const n = Number(pts);
+    const errs: FieldErrors = {};
+    if (!studentId) errs.studentId = 'Choose a student';
+    if (!Number.isInteger(n) || n < 1 || n > 10) errs.points = 'Enter a whole number from 1 to 10';
+    if (!reason.trim()) errs.reason = 'Say briefly what happened';
+    setErrors(errs);
+    if (Object.keys(errs).length) return;
+
     setSaving(true);
     const { data: { user: authUser } } = await supabase.auth.getUser();
     const { data: userRow } = await supabase.from('users').select('id, school_id').eq('auth_id', authUser?.id ?? '').maybeSingle();
     const student = students.find((s) => s.id === studentId);
-    const { data } = await supabase.from('behaviour_points').insert({
+    const { data, error } = await supabase.from('behaviour_points').insert({
       school_id: userRow?.school_id,
       student_id: studentId,
       teacher_id: teacherId,
@@ -75,17 +100,23 @@ export default function TeacherBehaviourPage() {
       class_context_id: student?.class_id || null,
       category,
       reason_category: reasonCategory,
-      points: parseInt(pts) || 1,
+      points: n,
       reason: reason.trim(),
-      date: new Date().toISOString().slice(0, 10),
+      // Local date: the UTC one is still yesterday before 03:00 in Nairobi.
+      date: todayLocalIso(),
     }).select('id, category, points, reason, date, student_id').single();
-    if (data) {
-      setPoints((p) => [data as Point, ...p]);
-      // Fire-and-forget — the leaderboard's 60s cache doesn't need to wait
-      // out its full TTL for a point the same teacher just marked.
-      apiFetch('/behaviour/cache-bust', { method: 'POST' }).catch(() => {});
+    setSaving(false);
+    // Was ignored: a refused insert just cleared the reason as if it saved.
+    if (error || !data) {
+      setServerError(error?.message ? `Could not save: ${error.message}` : 'Could not save the entry. Please try again.');
+      return;
     }
-    setReason(''); setSaving(false);
+    setPoints((p) => [data as Point, ...p]);
+    // Fire-and-forget — the leaderboard's 60s cache doesn't need to wait
+    // out its full TTL for a point the same teacher just marked.
+    apiFetch('/behaviour/cache-bust', { method: 'POST' }).catch(() => {});
+    toast.success(`${category === 'POSITIVE' ? '+' : '−'}${n} logged for ${student?.full_name ?? 'student'}`);
+    setReason('');
   }
 
   const studentMap = Object.fromEntries(students.map((s) => [s.id, s]));
@@ -96,72 +127,74 @@ export default function TeacherBehaviourPage() {
         <BackButton href="/teacher" />
         <div>
           <h1 className="text-2xl font-semibold">Behaviour log</h1>
-          <p className="text-sm text-slate-500 mt-0.5">Record positive or negative behaviour points.</p>
+          <p className="text-sm text-slate-600 mt-0.5">Record positive or negative behaviour points.</p>
         </div>
       </div>
 
-      <form onSubmit={handleLog} className="bg-white border border-slate-200 rounded-xl p-5 space-y-4">
-        <div className="grid grid-cols-2 gap-3">
-          <div>
-            <label className="block text-sm font-medium text-slate-700 mb-1">Student</label>
-            <select value={studentId} onChange={(e) => setStudentId(e.target.value)} required
-              className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm">
-              <option value="">Select student…</option>
-              {students.map((s) => <option key={s.id} value={s.id}>{s.full_name} ({s.class_name})</option>)}
-            </select>
-          </div>
-          <div>
-            <label className="block text-sm font-medium text-slate-700 mb-1">Type</label>
+      <form onSubmit={handleLog} noValidate className="bg-white border border-slate-200 rounded-xl p-5 space-y-4">
+        <ErrorSummary errors={errors} labels={LABELS} ids={IDS} message={serverError} />
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <Field
+            id={IDS.studentId}
+            label={LABELS.studentId}
+            hint={loaded && students.length === 0 ? 'You have no classes with students yet.' : undefined}
+            error={errors.studentId}
+            required
+          >
+            {(p) => (
+              <select {...p} value={studentId} onChange={(e) => setStudentId(e.target.value)} className={inputClass}>
+                <option value="">{loaded ? 'Choose a student' : 'Loading students…'}</option>
+                {students.map((s) => <option key={s.id} value={s.id}>{s.full_name} ({s.class_name})</option>)}
+              </select>
+            )}
+          </Field>
+          <fieldset>
+            <legend className="block text-sm font-medium text-slate-800 mb-1">Type</legend>
             <div className="flex gap-2">
-              <button type="button" onClick={() => setCategory('POSITIVE')}
-                className={`flex-1 py-2 rounded-lg text-sm font-medium border transition-colors ${category === 'POSITIVE' ? 'bg-emerald-600 text-white border-emerald-600' : 'border-slate-200 text-slate-600 hover:bg-slate-50'}`}>
-                + Positive
+              <button type="button" onClick={() => setCategory('POSITIVE')} aria-pressed={category === 'POSITIVE'}
+                className={`flex-1 min-h-10 rounded-lg text-sm font-medium border transition-colors ${category === 'POSITIVE' ? 'bg-emerald-700 text-white border-emerald-700' : 'border-slate-300 text-slate-700 hover:bg-slate-50'}`}>
+                Positive
               </button>
-              <button type="button" onClick={() => setCategory('NEGATIVE')}
-                className={`flex-1 py-2 rounded-lg text-sm font-medium border transition-colors ${category === 'NEGATIVE' ? 'bg-rose-600 text-white border-rose-600' : 'border-slate-200 text-slate-600 hover:bg-slate-50'}`}>
-                − Negative
+              <button type="button" onClick={() => setCategory('NEGATIVE')} aria-pressed={category === 'NEGATIVE'}
+                className={`flex-1 min-h-10 rounded-lg text-sm font-medium border transition-colors ${category === 'NEGATIVE' ? 'bg-rose-600 text-white border-rose-600' : 'border-slate-300 text-slate-700 hover:bg-slate-50'}`}>
+                Negative
               </button>
             </div>
-          </div>
+          </fieldset>
         </div>
-        <div className="grid grid-cols-4 gap-3">
-          <div>
-            <label className="block text-sm font-medium text-slate-700 mb-1">Points</label>
-            <input type="number" min="1" max="10" value={pts} onChange={(e) => setPts(e.target.value)}
-              className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm" />
-          </div>
-          <div>
-            <label className="block text-sm font-medium text-slate-700 mb-1">Category</label>
-            <select value={reasonCategory} onChange={(e) => setReasonCategory(e.target.value as typeof reasonCategory)}
-              className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm capitalize">
-              {REASON_CATEGORIES.map((c) => <option key={c} value={c} className="capitalize">{c}</option>)}
-            </select>
-          </div>
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+          <Field id={IDS.points} label={LABELS.points} error={errors.points} required>
+            {(p) => <input {...p} type="number" inputMode="numeric" min={1} max={10} step={1} value={pts} onChange={(e) => setPts(e.target.value)} className={inputClass} />}
+          </Field>
+          <Field id="bp-category" label="Category">
+            {(p) => (
+              <select {...p} value={reasonCategory} onChange={(e) => setReasonCategory(e.target.value as typeof reasonCategory)} className={`${inputClass} capitalize`}>
+                {REASON_CATEGORIES.map((c) => <option key={c} value={c} className="capitalize">{c}</option>)}
+              </select>
+            )}
+          </Field>
           <div className="col-span-2">
-            <label className="block text-sm font-medium text-slate-700 mb-1">Reason</label>
-            <input value={reason} onChange={(e) => setReason(e.target.value)} required maxLength={200}
-              placeholder="e.g. Helped a classmate, Disrupted class"
-              className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm" />
+            <Field id={IDS.reason} label={LABELS.reason} error={errors.reason} required>
+              {(p) => <input {...p} value={reason} onChange={(e) => setReason(e.target.value)} maxLength={200} placeholder="e.g. Helped a classmate" className={inputClass} />}
+            </Field>
           </div>
         </div>
-        <button type="submit" disabled={saving}
-          className="px-5 py-2 rounded-lg bg-slate-900 text-white text-sm font-medium hover:bg-slate-700 disabled:opacity-50">
-          {saving ? 'Logging…' : 'Log behaviour'}
-        </button>
+        <Button type="submit" loading={saving} loadingText="Logging…">Log behaviour</Button>
       </form>
 
       <div className="space-y-2">
-        <h2 className="text-sm font-semibold text-slate-600">Recent entries</h2>
+        <h2 className="text-sm font-semibold text-slate-700">Recent entries</h2>
         {points.length === 0 ? (
-          <div className="rounded-xl border border-dashed border-slate-200 p-8 text-center text-sm text-slate-400">No entries yet.</div>
+          <div className="rounded-xl border border-dashed border-slate-300 p-8 text-center text-sm text-slate-600">No entries yet.</div>
         ) : points.map((p) => (
           <div key={p.id} className={`flex items-center gap-3 bg-white border rounded-xl px-4 py-3 ${p.category === 'POSITIVE' ? 'border-emerald-100' : 'border-rose-100'}`}>
-            <span className={`text-sm font-bold w-8 text-center ${p.category === 'POSITIVE' ? 'text-emerald-600' : 'text-rose-600'}`}>
-              {p.category === 'POSITIVE' ? '+' : '−'}{p.points}
+            <span className={`text-sm font-bold w-8 text-center ${p.category === 'POSITIVE' ? 'text-emerald-700' : 'text-rose-700'}`}>
+              <span className="sr-only">{p.category === 'POSITIVE' ? 'Positive' : 'Negative'} </span>
+              <span aria-hidden="true">{p.category === 'POSITIVE' ? '+' : '−'}</span>{p.points}
             </span>
             <div className="flex-1 min-w-0">
               <p className="text-sm font-medium text-slate-800 truncate">{studentMap[p.student_id]?.full_name ?? '—'}</p>
-              <p className="text-xs text-slate-400">{p.reason} · {p.date}</p>
+              <p className="text-xs text-slate-500">{p.reason} · {formatDay(p.date)}</p>
             </div>
           </div>
         ))}

@@ -5,6 +5,12 @@ import { useRouter } from 'next/navigation';
 import { apiFetch } from '@/lib/api';
 import { useConfirm, useToast } from '@/components/ui/Feedback';
 import { Icon } from '@/components/ui/Icon';
+import { CreateAnnouncementInput } from '@school-manager/types';
+import { Field, inputClass } from '@/components/ui/Field';
+import { ErrorSummary } from '@/components/ui/ErrorSummary';
+import { Button } from '@/components/ui/Button';
+import { fieldErrors, type FieldErrors } from '@/lib/forms/fieldErrors';
+import { todayLocalIso as todayIso } from '@/lib/forms/localDateTime';
 
 type Announcement = {
   id: string;
@@ -19,6 +25,15 @@ type Announcement = {
 };
 
 type ClassOption = { id: string; name: string; grade_level: number };
+
+const LABELS = {
+  title: 'Title', body: 'Message', audience: 'Who should see this', targetGradeLevel: 'Grade',
+  targetClassId: 'Class', expiresAt: 'Stop showing after',
+};
+const IDS = {
+  title: 'ann-title', body: 'ann-body', audience: 'ann-audience', targetGradeLevel: 'ann-grade',
+  targetClassId: 'ann-class', expiresAt: 'ann-expires',
+};
 
 const AUDIENCE_LABELS: Record<string, string> = {
   SCHOOL_WIDE: 'Everyone',
@@ -47,29 +62,45 @@ export default function AnnouncementsClient({
   const [classId, setClassId] = useState('');
   const [expiresAt, setExpiresAt] = useState('');
   const [saving, setSaving] = useState(false);
-  const [error, setError] = useState('');
+  const [errors, setErrors] = useState<FieldErrors>({});
+  const [serverError, setServerError] = useState<string | null>(null);
 
   async function handleCreate(e: React.FormEvent) {
     e.preventDefault();
+    setServerError(null);
+    // Was: no client-side check, and a blank grade went out as Number('') = 0.
+    const result = CreateAnnouncementInput.safeParse({
+      title: title.trim(),
+      body: body.trim(),
+      audience,
+      targetGradeLevel: audience === 'GRADE' && gradeLevel !== '' ? Number(gradeLevel) : undefined,
+      targetClassId: audience === 'CLASS' && classId ? classId : undefined,
+      expiresAt: expiresAt || undefined,
+    });
+    const errs: FieldErrors = result.success ? {} : fieldErrors(result.error, {
+      title: 'Enter a title',
+      body: 'Write the message',
+      targetGradeLevel: 'Choose which grade',
+      targetClassId: 'Choose which class',
+      expiresAt: 'Enter a full date',
+    });
+    if (expiresAt && expiresAt < todayIso()) errs.expiresAt = 'Choose today or a later date';
+    if (!result.success || Object.keys(errs).length) { setErrors(errs); return; }
+    setErrors({});
+
     setSaving(true);
-    setError('');
-
     try {
-      const payload: Record<string, unknown> = { title, body, audience };
-      if (audience === 'GRADE') payload.targetGradeLevel = Number(gradeLevel);
-      if (audience === 'CLASS') payload.targetClassId = classId;
-      if (expiresAt) payload.expiresAt = expiresAt;
-
       const created = await apiFetch<Announcement>('/announcements', {
         method: 'POST',
-        body: JSON.stringify(payload),
+        body: JSON.stringify(result.data),
       });
+      toast.success('Announcement posted');
       setAnnouncements((prev) => [created, ...prev]);
       setShowForm(false);
       setTitle(''); setBody(''); setAudience('SCHOOL_WIDE'); setGradeLevel(''); setClassId(''); setExpiresAt('');
       router.refresh();
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to post announcement');
+      setServerError(err instanceof Error ? err.message : 'Could not post the announcement. Please try again.');
     } finally {
       setSaving(false);
     }
@@ -85,7 +116,7 @@ export default function AnnouncementsClient({
       setAnnouncements((prev) => prev.filter((a) => a.id !== id));
       router.refresh();
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : 'Delete failed');
+      toast.error(err instanceof Error ? err.message : 'Could not delete the announcement');
     }
   }
 
@@ -93,105 +124,63 @@ export default function AnnouncementsClient({
 
   return (
     <div className="space-y-5">
-      <button
-        onClick={() => { setShowForm((v) => !v); setError(''); }}
-        className="bg-slate-900 text-white px-4 py-2 rounded-md text-sm font-medium hover:bg-slate-700"
+      <Button
+        variant={showForm ? 'secondary' : 'primary'}
+        aria-expanded={showForm}
+        onClick={() => { setShowForm((v) => !v); setErrors({}); setServerError(null); }}
       >
-        {showForm ? 'Cancel' : '+ New announcement'}
-      </button>
+        {showForm ? 'Cancel' : 'New announcement'}
+      </Button>
 
       {showForm && (
-        <form onSubmit={handleCreate} className="bg-white border border-slate-200 rounded-lg p-5 space-y-4 max-w-lg">
-          {error && <p className="text-sm text-red-600 bg-red-50 rounded px-3 py-2">{error}</p>}
-          <div>
-            <label className="block text-xs font-medium text-slate-600 mb-1">Title</label>
-            <input
-              value={title}
-              onChange={(e) => setTitle(e.target.value)}
-              required
-              maxLength={200}
-              className="block w-full rounded border border-slate-300 px-3 py-2 text-sm"
-              placeholder="End of term exams begin next Monday"
-            />
-          </div>
-          <div>
-            <label className="block text-xs font-medium text-slate-600 mb-1">Body</label>
-            <textarea
-              value={body}
-              onChange={(e) => setBody(e.target.value)}
-              required
-              rows={5}
-              className="block w-full rounded border border-slate-300 px-3 py-2 text-sm"
-            />
-          </div>
-          <div>
-            <label className="block text-xs font-medium text-slate-600 mb-1">Audience</label>
-            <select
-              value={audience}
-              onChange={(e) => setAudience(e.target.value as any)}
-              className="block w-full rounded border border-slate-300 px-3 py-2 text-sm"
-            >
-              <option value="SCHOOL_WIDE">Everyone — teachers &amp; parents (school-wide)</option>
-              <option value="TEACHERS">All teachers only</option>
-              <option value="PARENTS">All parents only</option>
-              <option value="GRADE">Parents &amp; teachers of a specific grade</option>
-              <option value="CLASS">Parents &amp; teacher of a specific class</option>
-            </select>
-          </div>
-          {audience === 'GRADE' && (
-            <div>
-              <label className="block text-xs font-medium text-slate-600 mb-1">Grade level</label>
-              <select
-                value={gradeLevel}
-                onChange={(e) => setGradeLevel(e.target.value)}
-                required
-                className="block w-full rounded border border-slate-300 px-3 py-2 text-sm"
-              >
-                <option value="">— select grade —</option>
-                {uniqueGrades.map((g) => (
-                  <option key={g} value={g}>Grade {g}</option>
-                ))}
+        <form onSubmit={handleCreate} noValidate className="bg-white border border-slate-200 rounded-lg p-5 space-y-4 max-w-lg">
+          <ErrorSummary errors={errors} labels={LABELS} ids={IDS} message={serverError} />
+          <Field id={IDS.title} label={LABELS.title} error={errors.title} required>
+            {(p) => <input {...p} value={title} onChange={(e) => setTitle(e.target.value)} maxLength={200} placeholder="End of term exams begin next Monday" className={inputClass} />}
+          </Field>
+          <Field id={IDS.body} label={LABELS.body} error={errors.body} required>
+            {(p) => <textarea {...p} value={body} onChange={(e) => setBody(e.target.value)} rows={5} maxLength={10000} className={`${inputClass} resize-y`} />}
+          </Field>
+          <Field id={IDS.audience} label={LABELS.audience} error={errors.audience}>
+            {(p) => (
+              <select {...p} value={audience} onChange={(e) => setAudience(e.target.value as typeof audience)} className={inputClass}>
+                <option value="SCHOOL_WIDE">Everyone: teachers and parents</option>
+                <option value="TEACHERS">Teachers only</option>
+                <option value="PARENTS">Parents only</option>
+                <option value="GRADE">Parents and teachers of one grade</option>
+                <option value="CLASS">Parents and teacher of one class</option>
               </select>
-            </div>
+            )}
+          </Field>
+          {audience === 'GRADE' && (
+            <Field id={IDS.targetGradeLevel} label={LABELS.targetGradeLevel} error={errors.targetGradeLevel} required>
+              {(p) => (
+                <select {...p} value={gradeLevel} onChange={(e) => setGradeLevel(e.target.value)} className={inputClass}>
+                  <option value="">Choose a grade</option>
+                  {uniqueGrades.map((g) => <option key={g} value={g}>Grade {g}</option>)}
+                </select>
+              )}
+            </Field>
           )}
           {audience === 'CLASS' && (
-            <div>
-              <label className="block text-xs font-medium text-slate-600 mb-1">Class</label>
-              <select
-                value={classId}
-                onChange={(e) => setClassId(e.target.value)}
-                required
-                className="block w-full rounded border border-slate-300 px-3 py-2 text-sm"
-              >
-                <option value="">— select class —</option>
-                {classes.map((c) => (
-                  <option key={c.id} value={c.id}>{c.name}</option>
-                ))}
-              </select>
-            </div>
+            <Field id={IDS.targetClassId} label={LABELS.targetClassId} error={errors.targetClassId} required>
+              {(p) => (
+                <select {...p} value={classId} onChange={(e) => setClassId(e.target.value)} className={inputClass}>
+                  <option value="">Choose a class</option>
+                  {classes.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+                </select>
+              )}
+            </Field>
           )}
-          <div>
-            <label className="block text-xs font-medium text-slate-600 mb-1">Expires on (optional)</label>
-            <input
-              type="date"
-              value={expiresAt}
-              onChange={(e) => setExpiresAt(e.target.value)}
-              className="block w-full rounded border border-slate-300 px-3 py-2 text-sm"
-            />
-            <p className="mt-1 text-xs text-slate-400">Leave blank to never expire.</p>
-          </div>
-          <button
-            type="submit"
-            disabled={saving}
-            className="bg-slate-900 text-white px-4 py-2 rounded text-sm disabled:opacity-50"
-          >
-            {saving ? 'Posting…' : 'Post announcement'}
-          </button>
+          <Field id={IDS.expiresAt} label={`${LABELS.expiresAt} (optional)`} hint="Leave blank to keep it showing." error={errors.expiresAt}>
+            {(p) => <input {...p} type="date" min={todayIso()} value={expiresAt} onChange={(e) => setExpiresAt(e.target.value)} className={inputClass} />}
+          </Field>
+          <Button type="submit" loading={saving} loadingText="Posting…">Post announcement</Button>
         </form>
       )}
 
       {announcements.length === 0 ? (
-        <div className="bg-white border border-slate-200 rounded-lg px-5 py-10 text-center text-sm text-slate-400">
+        <div className="bg-white border border-slate-200 rounded-lg px-5 py-10 text-center text-sm text-slate-600">
           No announcements yet.
         </div>
       ) : (
@@ -202,7 +191,7 @@ export default function AnnouncementsClient({
             <div key={a.id} className="bg-white border border-slate-200 rounded-lg p-5">
               <div className="flex items-start justify-between gap-4">
                 <div className="flex-1">
-                  <div className="flex items-center gap-2 mb-1">
+                  <div className="flex flex-wrap items-center gap-2 mb-1">
                     <span className="text-xs bg-slate-100 text-slate-600 rounded px-2 py-0.5 font-medium">
                       {AUDIENCE_LABELS[a.audience]}
                       {a.audience === 'GRADE' && a.target_grade_level != null ? ` ${a.target_grade_level}` : ''}
@@ -212,19 +201,19 @@ export default function AnnouncementsClient({
                         Expired
                       </span>
                     )}
-                    <span className="text-xs text-slate-400">
-                      {new Date(a.published_at).toLocaleDateString()}
+                    <span className="text-xs text-slate-500">
+                      {new Date(a.published_at).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })}
                     </span>
                   </div>
                   <p className="font-medium">{a.title}</p>
                   <p className="text-sm text-slate-600 mt-1 whitespace-pre-wrap">{a.body}</p>
-                  <p className="text-xs text-slate-400 mt-2">Posted by {a.author?.full_name}</p>
+                  <p className="text-xs text-slate-500 mt-2">Posted by {a.author?.full_name}</p>
                   {statsMap[a.id] && (
                     <div className="flex gap-3 mt-2">
                       <span className="text-xs text-slate-500">
                         {statsMap[a.id]!.sent} notified
                       </span>
-                      <span className="text-xs text-emerald-600">
+                      <span className="text-xs text-emerald-700">
                         {statsMap[a.id]!.read} read ({statsMap[a.id]!.sent > 0 ? Math.round((statsMap[a.id]!.read / statsMap[a.id]!.sent) * 100) : 0}%)
                       </span>
                     </div>
@@ -232,7 +221,7 @@ export default function AnnouncementsClient({
                 </div>
                 <button
                   onClick={() => handleDelete(a.id)}
-                  aria-label="Delete announcement"
+                  aria-label={`Delete announcement: ${a.title}`}
                   className="-m-2 p-2 rounded-lg text-slate-500 hover:text-red-600 transition-colors shrink-0"
                 >
                   <Icon name="x" />

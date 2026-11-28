@@ -16,7 +16,7 @@ import {
   type PrivilegedAccessScope,
 } from '@/lib/privilegedAccess';
 import StatCard from '../../../StatCard';
-import { useConfirm } from '@/components/ui/Feedback';
+import { useConfirm, usePrompt } from '@/components/ui/Feedback';
 import { TableScroll } from '@/components/ui/TableScroll';
 import { Icon } from '@/components/ui/Icon';
 
@@ -388,11 +388,12 @@ function SchoolProfileCard({ school, onUpdated }: { school: School; onUpdated: (
     }
   }
 
-  const confirm = useConfirm();
+  const prompt = usePrompt();
 
   async function changeStatus(next: SchoolStatus) {
-    if (!(await confirm({ title: `Change status to ${next}?`, confirmLabel: 'Change status' }))) return;
-    const reason = window.prompt('Reason (optional):') ?? undefined;
+    // One dialog for confirm + reason (was confirm, then a window.prompt).
+    const reason = await prompt({ title: `Change status to ${next}?`, label: 'Reason (optional)', confirmLabel: 'Change status', maxLength: 500 });
+    if (reason === null) return;
     setStatusBusy(true);
     setErr('');
     try {

@@ -1,11 +1,25 @@
 'use client';
 
-import { Fragment, useState } from 'react';
+import { Fragment, useId, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { apiFetch } from '@/lib/api';
 import { useConfirm, useToast } from '@/components/ui/Feedback';
 import { useEscapeKey } from '@/lib/hooks/useEscapeKey';
+import { CreateHomeworkInput } from '@school-manager/types';
+import { Field, inputClass } from '@/components/ui/Field';
+import { ErrorSummary } from '@/components/ui/ErrorSummary';
+import { Button } from '@/components/ui/Button';
+import { fieldErrors, type FieldErrors } from '@/lib/forms/fieldErrors';
+
+const LABELS = {
+  title: 'Title / instruction', description: 'Additional notes', classId: 'Class', subjectId: 'Subject',
+  dueDate: 'Due date', maxScore: 'Max score', assessmentMaxMarks: 'Max marks for assessment',
+};
+const IDS = {
+  title: 'hw-title', description: 'hw-notes', classId: 'hw-class', subjectId: 'hw-subject',
+  dueDate: 'hw-due', maxScore: 'hw-max', assessmentMaxMarks: 'hw-asmt-max',
+};
 
 type Assignment = {
   id: string;
@@ -67,39 +81,68 @@ export default function HomeworkClient({
   const [assessmentName, setAssessmentName] = useState('');
   const [assessmentMaxMarks, setAssessmentMaxMarks] = useState('');
   const [saving, setSaving] = useState(false);
-  const [error, setError] = useState('');
+  const [errors, setErrors] = useState<FieldErrors>({});
+  const [serverError, setServerError] = useState<string | null>(null);
+  const dialogTitleId = useId();
+
+  useEscapeKey(showForm && !saving, () => setShowForm(false));
 
   function openForm() {
     setTitle(''); setDescription(''); setClassId(classes[0]?.id ?? '');
     setSubjectId(''); setDueDate(''); setMaxScore('');
     setCountTowardGrade(false); setAssessmentName(''); setAssessmentMaxMarks('');
-    setError('');
+    setErrors({}); setServerError(null);
     setShowForm(true);
   }
 
   async function handleCreate(e: React.FormEvent) {
     e.preventDefault();
-    if (countTowardGrade && !maxScore) {
-      setError('Set a max score before enabling "Count toward term grade".');
+    setServerError(null);
+    const result = CreateHomeworkInput.safeParse({
+      classId,
+      subjectId: subjectId || undefined,
+      title: title.trim(),
+      description: description.trim() || undefined,
+      dueDate,
+      maxScore: maxScore.trim() ? Number(maxScore) : undefined,
+    });
+    const errs: FieldErrors = result.success ? {} : fieldErrors(result.error, {
+      title: 'Say what students should do, e.g. Workbook pg 24–26',
+      description: 'Keep the notes under 2,000 characters',
+      classId: 'Choose a class',
+      dueDate: 'Choose the due date',
+      maxScore: 'Enter a score above 0 and up to 1,000, or leave it blank',
+    });
+    if (countTowardGrade) {
+      if (!maxScore.trim()) errs.maxScore = 'Set a max score to count this toward the term grade';
+      const m = assessmentMaxMarks.trim();
+      if (m && !(Number.isInteger(Number(m)) && Number(m) >= 1 && Number(m) <= 1000)) {
+        errs.assessmentMaxMarks = 'Enter a whole number from 1 to 1,000, or leave it blank';
+      }
+    }
+    if (!result.success || Object.keys(errs).length) { setErrors(errs); return; }
+    setErrors({});
+
+    setSaving(true);
+    let created: Assignment;
+    try {
+      created = await apiFetch<Assignment>('/homework', { method: 'POST', body: JSON.stringify(result.data) });
+    } catch (err) {
+      setServerError(err instanceof Error ? err.message : 'Could not assign the homework. Please try again.');
+      setSaving(false);
       return;
     }
-    setSaving(true);
-    setError('');
-    try {
-      const created = await apiFetch<Assignment>('/homework', {
-        method: 'POST',
-        body: JSON.stringify({
-          classId, subjectId: subjectId || undefined,
-          title, description: description || undefined, dueDate,
-          maxScore: maxScore ? Number(maxScore) : undefined,
-        }),
-      });
-      let linkedAssessmentId: string | null = null;
-      if (countTowardGrade) {
+
+    // The homework now exists, whatever happens with the gradebook link: show
+    // it and close, so a second "Assign" can't create a duplicate.
+    let linkedAssessmentId: string | null = null;
+    let linkError: string | null = null;
+    if (countTowardGrade) {
+      try {
         const link = await apiFetch<{ id: string }>(`/homework/${created.id}/link-to-gradebook`, {
           method: 'POST',
           body: JSON.stringify({
-            name: assessmentName || title,
+            name: assessmentName.trim() || created.title,
             subjectId: subjectId || undefined,
             classId,
             termId: inferTermId(dueDate, terms),
@@ -107,15 +150,19 @@ export default function HomeworkClient({
           }),
         });
         linkedAssessmentId = link.id;
+      } catch (err) {
+        linkError = err instanceof Error ? err.message : 'unknown error';
       }
-      setAssignments((prev) => [...prev, { ...created, linkedAssessmentId }].sort((a, b) => a.due_date.localeCompare(b.due_date)));
-      setShowForm(false);
-      router.refresh();
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to create');
-    } finally {
-      setSaving(false);
     }
+    setAssignments((prev) => [...prev, { ...created, linkedAssessmentId }].sort((a, b) => a.due_date.localeCompare(b.due_date)));
+    setShowForm(false);
+    setSaving(false);
+    if (linkError) {
+      toast.error(`Homework assigned, but it couldn’t be added to the gradebook (${linkError}). Use “Link to gradebook” on it to try again.`);
+    } else {
+      toast.success(linkedAssessmentId ? 'Homework assigned and added to the gradebook' : 'Homework assigned');
+    }
+    router.refresh();
   }
 
   const toast = useToast();
@@ -128,7 +175,7 @@ export default function HomeworkClient({
       setAssignments((prev) => prev.filter((a) => a.id !== id));
       router.refresh();
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : 'Delete failed');
+      toast.error(err instanceof Error ? err.message : 'Could not delete the homework');
     }
   }
 
@@ -138,7 +185,7 @@ export default function HomeworkClient({
       await apiFetch(`/homework/${id}/link-to-gradebook`, { method: 'DELETE' });
       setAssignments((prev) => prev.map((a) => a.id === id ? { ...a, linkedAssessmentId: null } : a));
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : 'Unlink failed');
+      toast.error(err instanceof Error ? err.message : 'Could not unlink from the gradebook');
     }
   }
 
@@ -153,140 +200,101 @@ export default function HomeworkClient({
   return (
     <div className="space-y-6">
       <div className="flex items-center justify-between">
-        <p className="text-sm text-slate-500">{assignments.length} assignment{assignments.length !== 1 ? 's' : ''}</p>
-        <button
-          onClick={openForm}
-          className="rounded-md bg-slate-900 px-3 py-1.5 text-sm font-medium text-white hover:bg-slate-700 transition-colors"
-        >
-          Assign homework
-        </button>
+        <p className="text-sm text-slate-600">{assignments.length} assignment{assignments.length !== 1 ? 's' : ''}</p>
+        <Button onClick={openForm}>Assign homework</Button>
       </div>
 
       {assignments.length === 0 && (
-        <div className="rounded-lg border border-dashed border-slate-300 bg-white p-10 text-center text-slate-400 text-sm">
+        <div className="rounded-lg border border-dashed border-slate-300 bg-white p-10 text-center text-slate-600 text-sm">
           No homework assigned yet.
         </div>
       )}
 
       {upcoming.length > 0 && (
         <section className="space-y-3">
-          <h2 className="text-sm font-semibold text-slate-500">Upcoming / Active</h2>
+          <h2 className="text-sm font-semibold text-slate-700">Upcoming and active</h2>
           <AssignmentList items={upcoming} subjects={subjects} classes={classes} terms={terms} onDelete={handleDelete} onUnlink={handleUnlink} onLinked={handleLinked} />
         </section>
       )}
 
       {past.length > 0 && (
         <section className="space-y-3">
-          <h2 className="text-sm font-semibold text-slate-500">Past</h2>
+          <h2 className="text-sm font-semibold text-slate-700">Past</h2>
           <AssignmentList items={past} subjects={subjects} classes={classes} terms={terms} onDelete={handleDelete} onUnlink={handleUnlink} onLinked={handleLinked} />
         </section>
       )}
 
       {showForm && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
-          <div className="w-full max-w-md rounded-xl bg-white shadow-xl p-6 space-y-4 max-h-[90vh] overflow-y-auto">
-            <h2 className="text-lg font-semibold">Assign homework</h2>
-            <p className="text-sm text-slate-500">Physical homework — describe what students should do on paper. No file upload needed.</p>
-            {error && (
-              <p className="text-sm text-red-600 bg-red-50 border border-red-200 rounded-md px-3 py-2">{error}</p>
-            )}
-            <form onSubmit={handleCreate} className="space-y-4">
-              <div>
-                <label className="block text-sm font-medium text-slate-700">Title / instruction</label>
-                <input
-                  required placeholder="e.g. Workbook pg 24–26" value={title}
-                  onChange={(e) => setTitle(e.target.value)}
-                  className="mt-1 block w-full rounded-md border border-slate-300 px-3 py-2 text-sm focus:border-slate-500 focus:outline-none"
-                />
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4"
+          onMouseDown={(e) => { if (e.target === e.currentTarget && !saving) setShowForm(false); }}
+        >
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby={dialogTitleId}
+            className="w-full max-w-md rounded-xl bg-white shadow-xl p-6 space-y-4 max-h-[90vh] overflow-y-auto"
+          >
+            <h2 id={dialogTitleId} className="text-lg font-semibold">Assign homework</h2>
+            <p className="text-sm text-slate-600">Physical homework: describe what students should do on paper. No file upload needed.</p>
+            <form onSubmit={handleCreate} noValidate className="space-y-4">
+              <ErrorSummary errors={errors} labels={LABELS} ids={IDS} message={serverError} />
+              <Field id={IDS.title} label={LABELS.title} error={errors.title} required>
+                {/* eslint-disable-next-line jsx-a11y/no-autofocus -- first field of a dialog the user just opened */}
+                {(p) => <input {...p} autoFocus placeholder="e.g. Workbook pg 24–26" value={title} maxLength={300} onChange={(e) => setTitle(e.target.value)} className={inputClass} />}
+              </Field>
+              <Field id={IDS.description} label={`${LABELS.description} (optional)`} error={errors.description}>
+                {(p) => <textarea {...p} rows={2} value={description} maxLength={2000} onChange={(e) => setDescription(e.target.value)} placeholder="Any extra details for students…" className={`${inputClass} resize-y`} />}
+              </Field>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <Field id={IDS.classId} label={LABELS.classId} error={errors.classId} required>
+                  {(p) => (
+                    <select {...p} value={classId} onChange={(e) => setClassId(e.target.value)} className={inputClass}>
+                      <option value="">Choose a class</option>
+                      {classes.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+                    </select>
+                  )}
+                </Field>
+                <Field id={IDS.subjectId} label={`${LABELS.subjectId} (optional)`} error={errors.subjectId}>
+                  {(p) => (
+                    <select {...p} value={subjectId} onChange={(e) => setSubjectId(e.target.value)} className={inputClass}>
+                      <option value="">None</option>
+                      {subjects.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
+                    </select>
+                  )}
+                </Field>
               </div>
-              <div>
-                <label className="block text-sm font-medium text-slate-700">Additional notes (optional)</label>
-                <textarea
-                  rows={2} value={description}
-                  onChange={(e) => setDescription(e.target.value)}
-                  placeholder="Any extra details for students…"
-                  className="mt-1 block w-full rounded-md border border-slate-300 px-3 py-2 text-sm focus:border-slate-500 focus:outline-none resize-none"
-                />
-              </div>
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="block text-sm font-medium text-slate-700">Class</label>
-                  <select
-                    required value={classId} onChange={(e) => setClassId(e.target.value)}
-                    className="mt-1 block w-full rounded-md border border-slate-300 px-3 py-2 text-sm focus:border-slate-500 focus:outline-none"
-                  >
-                    <option value="">Select class</option>
-                    {classes.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
-                  </select>
-                </div>
-                <div>
-                  <label className="block text-sm font-medium text-slate-700">Subject (optional)</label>
-                  <select
-                    value={subjectId} onChange={(e) => setSubjectId(e.target.value)}
-                    className="mt-1 block w-full rounded-md border border-slate-300 px-3 py-2 text-sm focus:border-slate-500 focus:outline-none"
-                  >
-                    <option value="">— none —</option>
-                    {subjects.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
-                  </select>
-                </div>
-              </div>
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="block text-sm font-medium text-slate-700">Due date</label>
-                  <input
-                    required type="date" value={dueDate} onChange={(e) => setDueDate(e.target.value)}
-                    className="mt-1 block w-full rounded-md border border-slate-300 px-3 py-2 text-sm focus:border-slate-500 focus:outline-none"
-                  />
-                </div>
-                <div>
-                  <label className="block text-sm font-medium text-slate-700">Max score (optional)</label>
-                  <input
-                    type="number" min="1" step="any" value={maxScore} onChange={(e) => setMaxScore(e.target.value)}
-                    placeholder="e.g. 10"
-                    className="mt-1 block w-full rounded-md border border-slate-300 px-3 py-2 text-sm focus:border-slate-500 focus:outline-none"
-                  />
-                </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <Field id={IDS.dueDate} label={LABELS.dueDate} error={errors.dueDate} required>
+                  {(p) => <input {...p} type="date" value={dueDate} onChange={(e) => setDueDate(e.target.value)} className={inputClass} />}
+                </Field>
+                <Field id={IDS.maxScore} label={countTowardGrade ? LABELS.maxScore : `${LABELS.maxScore} (optional)`} error={errors.maxScore} required={countTowardGrade}>
+                  {(p) => <input {...p} type="number" inputMode="decimal" min="1" step="any" value={maxScore} onChange={(e) => setMaxScore(e.target.value)} placeholder="e.g. 10" className={inputClass} />}
+                </Field>
               </div>
 
-              <label className="flex items-center gap-2 text-sm font-medium text-slate-700">
+              <label className="flex items-center gap-2 min-h-10 text-sm font-medium text-slate-800">
                 <input type="checkbox" checked={countTowardGrade}
                   onChange={(e) => setCountTowardGrade(e.target.checked)}
-                  className="h-4 w-4 rounded border-slate-300 accent-slate-900" />
+                  className="h-5 w-5 rounded border-slate-300 accent-slate-900" />
                 Count toward term grade
               </label>
 
               {countTowardGrade && (
                 <div className="space-y-3 rounded-lg border border-slate-200 bg-slate-50 p-3">
-                  <div>
-                    <label className="block text-xs font-medium text-slate-500">Assessment name</label>
-                    <input
-                      value={assessmentName} onChange={(e) => setAssessmentName(e.target.value)}
-                      placeholder={title || 'Defaults to homework title'}
-                      className="mt-1 block w-full rounded-md border border-slate-300 px-3 py-2 text-sm"
-                    />
-                  </div>
-                  <div>
-                    <label className="block text-xs font-medium text-slate-500">Max marks for assessment</label>
-                    <input
-                      type="number" min="1" step="1" value={assessmentMaxMarks}
-                      onChange={(e) => setAssessmentMaxMarks(e.target.value)}
-                      placeholder={maxScore || 'Defaults to max score above'}
-                      className="mt-1 block w-full rounded-md border border-slate-300 px-3 py-2 text-sm"
-                    />
-                  </div>
-                  <p className="text-xs text-slate-400">Term and class are inferred from this homework; edit the class/subject above if needed.</p>
+                  <Field id="hw-asmt-name" label="Assessment name (optional)" hint="Leave blank to use the homework title.">
+                    {(p) => <input {...p} value={assessmentName} onChange={(e) => setAssessmentName(e.target.value)} placeholder={title} className={inputClass} />}
+                  </Field>
+                  <Field id={IDS.assessmentMaxMarks} label={`${LABELS.assessmentMaxMarks} (optional)`} hint="Leave blank to use the max score above." error={errors.assessmentMaxMarks}>
+                    {(p) => <input {...p} type="number" inputMode="numeric" min="1" step="1" value={assessmentMaxMarks} onChange={(e) => setAssessmentMaxMarks(e.target.value)} placeholder={maxScore} className={inputClass} />}
+                  </Field>
+                  <p className="text-sm text-slate-600">The term comes from the due date; the class and subject from above.</p>
                 </div>
               )}
 
               <div className="flex justify-end gap-2 pt-2">
-                <button type="button" onClick={() => setShowForm(false)}
-                  className="rounded-md border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 transition-colors">
-                  Cancel
-                </button>
-                <button type="submit" disabled={saving}
-                  className="rounded-md bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-700 disabled:opacity-50 transition-colors">
-                  {saving ? 'Saving…' : 'Assign'}
-                </button>
+                <Button variant="secondary" onClick={() => setShowForm(false)} disabled={saving}>Cancel</Button>
+                <Button type="submit" loading={saving} loadingText="Saving…">Assign</Button>
               </div>
             </form>
           </div>

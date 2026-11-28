@@ -8,6 +8,7 @@ import { Badge } from '@school-manager/ui';
 import { apiFetch } from '@/lib/api';
 import posthog from 'posthog-js';
 import { TableScroll } from '@/components/ui/TableScroll';
+import { usePrompt } from '@/components/ui/Feedback';
 
 type RosterStudent = {
   id: string;
@@ -54,6 +55,7 @@ export default function AttendanceClient({
   currentPrefect: CurrentPrefect;
 }) {
   const router = useRouter();
+  const prompt = usePrompt();
   const queryClient = useQueryClient();
   const [isPending, startTransition] = useTransition();
 
@@ -148,7 +150,13 @@ export default function AttendanceClient({
     setError('');
     try {
       if (currentPrefect) {
-        const reason = prompt('Reason for changing the Class Prefect?');
+        const reason = await prompt({
+          title: `Make ${roster.find((s) => s.id === prefectStudentId)?.fullName ?? 'this student'} Class Prefect?`,
+          body: `${currentPrefect.fullName} will stop being Class Prefect.`,
+          label: 'Reason for the change',
+          confirmLabel: 'Change prefect',
+          maxLength: 500,
+        });
         if (reason === null) { setSettingPrefect(false); return; }
         await apiFetch('/prefects/class/change', {
           method: 'POST',

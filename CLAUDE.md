@@ -572,9 +572,10 @@ only, no refactors).
 App-local rather than `packages/ui`, because they use Next's `Link` and the
 web app's colour tokens. Existing pages are migrated incrementally, so much
 older code still hand-rolls these; don't refactor a page purely to adopt them.
-- `Feedback.tsx` — `useToast()` and promise-based `useConfirm()`, mounted in
-  the root layout. **Never use `window.alert`/`confirm`** (all 46 former
-  call sites were replaced). For a confirmation, this supersedes the
+- `Feedback.tsx` — `useToast()`, promise-based `useConfirm()` and `usePrompt()`
+  (resolves the typed text, `''` if blank, or `null` on Cancel: always stop on
+  `null`), mounted in the root layout. **Never use `window.alert`/`confirm`/
+  `prompt`** (every former call site was replaced). For a confirmation, this supersedes the
   "match `RetagModal.tsx`" advice above; that still applies to modals that
   hold a form.
 - `Button.tsx` (`buttonClass()` for non-button elements), `Field.tsx`
@@ -593,7 +594,12 @@ older code still hand-rolls these; don't refactor a page purely to adopt them.
   until the form is valid. Run phone input through `normalizePhone()`
   (`lib/forms/phone.ts`) before validating, so `0712 345 678` is accepted.
   Watch `z.coerce.number()` fields: `Number('')` is `0`, so check blank
-  explicitly.
+  explicitly. For dates use `lib/forms/localDateTime.ts`: `toLocalInput()` /
+  `fromLocalInput()` between stored ISO timestamps and date/datetime-local
+  inputs, and `todayLocalIso()` for today. Never `iso.slice(0, 16)` or
+  `new Date().toISOString().slice(0, 10)`: both are UTC, 3 hours off in Kenya.
+  If a submit makes two requests, handle the second failing after the first
+  succeeded (see `teacher/homework/HomeworkClient.tsx`).
 - Rules the kit encodes: controls use `rounded-lg`; icon-only buttons need
   an `aria-label`; text no lighter than `slate-500` on white (`slate-300`
   fails contrast); page titles are `text-2xl` via `PageHeader`.
