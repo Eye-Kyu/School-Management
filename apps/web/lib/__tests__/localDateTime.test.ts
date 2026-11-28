@@ -42,3 +42,13 @@ describe('todayLocalIso', () => {
     expect(todayLocalIso(new Date('2026-11-30T21:30:00Z'))).toBe('2026-12-01');
   });
 });
+
+describe('daysUntil', () => {
+  it('is 0 all through the due date, then negative', async () => {
+    const { daysUntil } = await import('../forms/localDateTime');
+    expect(daysUntil('2026-12-01', '2026-12-01')).toBe(0);
+    expect(daysUntil('2026-12-01', '2026-12-02')).toBe(-1);
+    expect(daysUntil('2026-12-04T00:00:00Z', '2026-12-01')).toBe(3);
+    expect(daysUntil('2027-03-01', '2027-02-28')).toBe(1);
+  });
+});

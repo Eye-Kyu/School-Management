@@ -2,6 +2,7 @@
 
 import { useState } from 'react';
 import { createClient } from '@/lib/supabase/client';
+import { getCurrentUserRow } from '@/lib/supabase/currentUser';
 import posthog from 'posthog-js';
 import { Icon } from '@/components/ui/Icon';
 import { Button } from '@/components/ui/Button';
@@ -56,7 +57,7 @@ export default function PermissionSlipSigner({
     setLoading((p) => ({ ...p, [slip.id]: true }));
     setErrors((p) => ({ ...p, [slip.id]: '' }));
 
-    const { data: userRow } = await supabase.from('users').select('school_id').maybeSingle();
+    const userRow = await getCurrentUserRow('school_id');
     const { error } = await supabase.from('permission_slip_responses').upsert({
       school_id: userRow?.school_id,
       slip_id: slip.id,

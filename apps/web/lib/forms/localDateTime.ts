@@ -45,3 +45,13 @@ export function fromLocalInput(value: string, opts: { endOfDay?: boolean } = {})
 export function todayLocalIso(now: Date = new Date()): string {
   return toLocalInput(now.toISOString(), true);
 }
+
+/**
+ * Whole days from today (local) to a YYYY-MM-DD date: 0 on the day itself,
+ * negative once it has passed. `new Date(due) - Date.now()` measures to
+ * 03:00 on that day in Nairobi (UTC midnight), so it went negative early.
+ */
+export function daysUntil(dateIso: string, today: string = todayLocalIso()): number {
+  const day = (d: string) => Date.UTC(Number(d.slice(0, 4)), Number(d.slice(5, 7)) - 1, Number(d.slice(8, 10)));
+  return Math.round((day(dateIso.slice(0, 10)) - day(today)) / 86_400_000);
+}

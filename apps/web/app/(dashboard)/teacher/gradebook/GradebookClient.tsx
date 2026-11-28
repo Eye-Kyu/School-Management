@@ -118,7 +118,7 @@ export default function GradebookClient({
     const key = `${assessmentId}:${studentId}`;
     if (saveTimers.current[key]) clearTimeout(saveTimers.current[key]);
     saveTimers.current[key] = setTimeout(async () => {
-      const { data: userRow } = await supabase.from('users').select('id, school_id').maybeSingle();
+      const userRow = await getCurrentUserRow('id, school_id');
       await supabase.from('grades').upsert({
         school_id: userRow?.school_id,
         assessment_id: assessmentId,

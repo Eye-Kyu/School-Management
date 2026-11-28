@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import { createClient } from '@/lib/supabase/client';
+import { getCurrentUserRow } from '@/lib/supabase/currentUser';
 import { apiFetch } from '@/lib/api';
 
 export type ScopeValue = {
@@ -46,13 +47,13 @@ export default function ScopePicker({
         const rows = await apiFetch<{ id: string; title: string }[]>('/homework');
         items = rows.map((r) => ({ id: r.id, name: r.title }));
       } else if (value.scopeSubtype === 'QUIZ') {
-        const { data: userRow } = await supabase.from('users').select('id, role').maybeSingle();
+        const userRow = await getCurrentUserRow('id, role');
         let q = supabase.from('quizzes').select('id, title').order('created_at', { ascending: false });
         if (userRow?.role !== 'ADMIN') q = q.eq('created_by_id', userRow?.id ?? '');
         const { data } = await q;
         items = (data ?? []).map((r) => ({ id: r.id, name: r.title }));
       } else if (value.scopeSubtype === 'ONLINE_ASSIGNMENT') {
-        const { data: userRow } = await supabase.from('users').select('id, role').maybeSingle();
+        const userRow = await getCurrentUserRow('id, role');
         let q = supabase.from('assignments').select('id, title').order('created_at', { ascending: false });
         if (userRow?.role !== 'ADMIN') q = q.eq('created_by_id', userRow?.id ?? '');
         const { data } = await q;

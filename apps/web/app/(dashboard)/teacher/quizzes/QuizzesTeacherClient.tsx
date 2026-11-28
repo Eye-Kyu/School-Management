@@ -2,11 +2,20 @@
 
 import { Fragment, useState } from 'react';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import { createClient } from '@/lib/supabase/client';
 import { getCurrentUserRow } from '@/lib/supabase/currentUser';
 import { apiFetch } from '@/lib/api';
 import { useConfirm, useToast } from '@/components/ui/Feedback';
 import { useEscapeKey } from '@/lib/hooks/useEscapeKey';
+import { Field, inputClass } from '@/components/ui/Field';
+import { ErrorSummary } from '@/components/ui/ErrorSummary';
+import { Button } from '@/components/ui/Button';
+import type { FieldErrors } from '@/lib/forms/fieldErrors';
+
+const LABELS = { title: 'Title', classId: 'Class', subjectId: 'Subject', termId: 'Term', timeLimit: 'Time limit', assessmentMaxMarks: 'Max marks for assessment' };
+const IDS = { title: 'quiz-title', classId: 'quiz-class', subjectId: 'quiz-subject', termId: 'quiz-term', timeLimit: 'quiz-time', assessmentMaxMarks: 'quiz-asmt-max' };
+const isWhole = (v: string, min: number, max: number) => /^\d+$/.test(v) && Number(v) >= min && Number(v) <= max;
 
 type Quiz = {
   id: string; title: string; is_published: boolean; time_limit_mins: number | null;
@@ -46,6 +55,7 @@ export default function QuizzesTeacherClient({
   terms: TermOption[];
 }) {
   const supabase = createClient();
+  const router = useRouter();
   const [quizzes, setQuizzes] = useState(initial);
   const [showForm, setShowForm] = useState(false);
   const [title, setTitle] = useState('');
@@ -57,17 +67,26 @@ export default function QuizzesTeacherClient({
   const [assessmentName, setAssessmentName] = useState('');
   const [assessmentMaxMarks, setAssessmentMaxMarks] = useState('');
   const [saving, setSaving] = useState(false);
-  const [error, setError] = useState('');
+  const [errors, setErrors] = useState<FieldErrors>({});
+  const [serverError, setServerError] = useState<string | null>(null);
+  const [publishingId, setPublishingId] = useState<string | null>(null);
   const [linkingId, setLinkingId] = useState<string | null>(null);
 
   async function handleCreate(e: React.FormEvent) {
     e.preventDefault();
-    if (countTowardGrade && !assessmentMaxMarks) {
-      setError('Set max marks for the assessment before enabling "Count toward term grade".');
-      return;
+    setServerError(null);
+    const errs: FieldErrors = {};
+    if (!title.trim()) errs.title = 'Enter a title for the quiz';
+    if (!classId) errs.classId = 'Choose a class';
+    if (timeLimit.trim() && !isWhole(timeLimit.trim(), 1, 600)) errs.timeLimit = 'Enter whole minutes from 1 to 600, or leave it blank';
+    if (countTowardGrade) {
+      if (!assessmentMaxMarks.trim()) errs.assessmentMaxMarks = 'Set max marks to count this toward the term grade';
+      else if (!isWhole(assessmentMaxMarks.trim(), 1, 1000)) errs.assessmentMaxMarks = 'Enter a whole number from 1 to 1,000';
     }
+    setErrors(errs);
+    if (Object.keys(errs).length) return;
+
     setSaving(true);
-    setError('');
     const userRow = await getCurrentUserRow('id, school_id');
     const { data, error: dbError } = await supabase.from('quizzes').insert({
       school_id: userRow?.school_id,
@@ -76,40 +95,55 @@ export default function QuizzesTeacherClient({
       term_id: termId || null,
       created_by_id: userRow?.id,
       title: title.trim(),
-      time_limit_mins: timeLimit ? parseInt(timeLimit) : null,
+      time_limit_mins: timeLimit.trim() ? Number(timeLimit) : null,
     }).select('id, title, is_published, time_limit_mins, closes_at, class_id, subject_id, class:classes(name), subject:subjects(name)').single();
 
-    if (dbError) { setError(`Failed to create quiz: ${dbError.message}`); setSaving(false); return; }
-    if (data) {
-      let linkedAssessmentId: string | null = null;
-      if (countTowardGrade) {
-        try {
-          const link = await apiFetch<{ id: string }>(`/quizzes/${data.id}/link-to-gradebook`, {
-            method: 'POST',
-            body: JSON.stringify({
-              name: assessmentName || title,
-              subjectId: subjectId || undefined,
-              classId,
-              termId: termId || inferTermId(null, terms),
-              maxMarks: Number(assessmentMaxMarks),
-            }),
-          });
-          linkedAssessmentId = link.id;
-        } catch (err) {
-          setError(err instanceof Error ? `Quiz created, but linking failed: ${err.message}` : 'Quiz created, but linking failed');
-        }
-      }
-      setQuizzes((p) => [{ ...data, linkedAssessmentId } as any, ...p]);
-      setShowForm(false);
-      setTitle(''); setClassId(''); setSubjectId(''); setTimeLimit('');
-      setCountTowardGrade(false); setAssessmentName(''); setAssessmentMaxMarks('');
+    if (dbError || !data) {
+      setServerError(`Could not create the quiz${dbError?.message ? `: ${dbError.message}` : '. Please try again.'}`);
+      setSaving(false);
+      return;
     }
+
+    let linkedAssessmentId: string | null = null;
+    if (countTowardGrade) {
+      try {
+        const link = await apiFetch<{ id: string }>(`/quizzes/${data.id}/link-to-gradebook`, {
+          method: 'POST',
+          body: JSON.stringify({
+            name: assessmentName.trim() || title.trim(),
+            subjectId: subjectId || undefined,
+            classId,
+            termId: termId || inferTermId(null, terms),
+            maxMarks: Number(assessmentMaxMarks),
+          }),
+        });
+        linkedAssessmentId = link.id;
+      } catch (err) {
+        // Was set on the form and then hidden by closing it. The toast
+        // survives the move to the question builder.
+        toast.error(`Quiz created, but it couldn’t be added to the gradebook (${err instanceof Error ? err.message : 'unknown error'}). Use “Link to gradebook” on the quiz list to try again.`);
+      }
+    }
+    setQuizzes((p) => [{ ...data, linkedAssessmentId } as unknown as Quiz, ...p]);
+    setShowForm(false);
     setSaving(false);
+    setTitle(''); setClassId(''); setSubjectId(''); setTimeLimit('');
+    setCountTowardGrade(false); setAssessmentName(''); setAssessmentMaxMarks('');
+    // The button says "Create & add questions", so go and add them.
+    router.push(`/teacher/quizzes/${data.id}`);
   }
 
   async function togglePublish(id: string, current: boolean) {
-    await supabase.from('quizzes').update({ is_published: !current }).eq('id', id);
+    setPublishingId(id);
+    const { error: dbError } = await supabase.from('quizzes').update({ is_published: !current }).eq('id', id);
+    setPublishingId(null);
+    // Was ignored: the label flipped even when the update was refused.
+    if (dbError) {
+      toast.error(`Could not ${current ? 'unpublish' : 'publish'} the quiz: ${dbError.message}`);
+      return;
+    }
     setQuizzes((p) => p.map((q) => q.id === id ? { ...q, is_published: !current } : q));
+    toast.success(current ? 'Quiz moved back to draft' : 'Quiz published: students can now take it');
   }
 
   const toast = useToast();
@@ -121,7 +155,7 @@ export default function QuizzesTeacherClient({
       await apiFetch(`/quizzes/${id}/link-to-gradebook`, { method: 'DELETE' });
       setQuizzes((p) => p.map((q) => q.id === id ? { ...q, linkedAssessmentId: null } : q));
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : 'Unlink failed');
+      toast.error(err instanceof Error ? err.message : 'Could not unlink from the gradebook');
     }
   }
 
@@ -132,135 +166,128 @@ export default function QuizzesTeacherClient({
   return (
     <div className="space-y-4">
       <div className="flex justify-end">
-        <button onClick={() => setShowForm((v) => !v)}
-          className="px-4 py-2 rounded-lg bg-slate-900 text-white text-sm font-medium hover:bg-slate-700 transition-colors">
-          {showForm ? 'Cancel' : '+ New quiz'}
-        </button>
+        <Button
+          variant={showForm ? 'secondary' : 'primary'}
+          aria-expanded={showForm}
+          onClick={() => { setShowForm((v) => !v); setErrors({}); setServerError(null); }}
+        >
+          {showForm ? 'Cancel' : 'New quiz'}
+        </Button>
       </div>
 
       {showForm && (
-        <form onSubmit={handleCreate} className="bg-white border border-slate-200 rounded-xl p-5 space-y-4">
+        <form onSubmit={handleCreate} noValidate className="bg-white border border-slate-200 rounded-xl p-5 space-y-4">
           <h2 className="font-semibold text-slate-800">New quiz</h2>
-          {error && <p className="text-sm text-red-600 bg-red-50 border border-red-200 rounded-md px-3 py-2">{error}</p>}
-          <div className="grid grid-cols-2 gap-3">
-            <div className="col-span-2">
-              <label className="block text-sm font-medium text-slate-700 mb-1">Title</label>
-              <input value={title} onChange={(e) => setTitle(e.target.value)} required
-                className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm" />
+          <ErrorSummary errors={errors} labels={LABELS} ids={IDS} message={serverError} />
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div className="sm:col-span-2">
+              <Field id={IDS.title} label={LABELS.title} error={errors.title} required>
+                {(p) => <input {...p} value={title} onChange={(e) => setTitle(e.target.value)} maxLength={200} className={inputClass} />}
+              </Field>
             </div>
-            <div>
-              <label className="block text-sm font-medium text-slate-700 mb-1">Class</label>
-              <select value={classId} onChange={(e) => setClassId(e.target.value)} required
-                className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm">
-                <option value="">Select…</option>
-                {classes.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
-              </select>
-            </div>
-            <div>
-              <label className="block text-sm font-medium text-slate-700 mb-1">Subject</label>
-              <select value={subjectId} onChange={(e) => setSubjectId(e.target.value)}
-                className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm">
-                <option value="">None</option>
-                {subjects.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
-              </select>
-            </div>
-            <div>
-              <label className="block text-sm font-medium text-slate-700 mb-1">Term</label>
-              <select value={termId} onChange={(e) => setTermId(e.target.value)}
-                className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm">
-                <option value="">None</option>
-                {terms.map((t) => <option key={t.id} value={t.id}>{t.name}{t.is_current ? ' (current)' : ''}</option>)}
-              </select>
-            </div>
-            <div>
-              <label className="block text-sm font-medium text-slate-700 mb-1">Time limit (mins, optional)</label>
-              <input type="number" min="1" value={timeLimit} onChange={(e) => setTimeLimit(e.target.value)}
-                placeholder="No limit"
-                className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm" />
-            </div>
+            <Field id={IDS.classId} label={LABELS.classId} error={errors.classId} required>
+              {(p) => (
+                <select {...p} value={classId} onChange={(e) => setClassId(e.target.value)} className={inputClass}>
+                  <option value="">Choose a class</option>
+                  {classes.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+                </select>
+              )}
+            </Field>
+            <Field id={IDS.subjectId} label={`${LABELS.subjectId} (optional)`} error={errors.subjectId}>
+              {(p) => (
+                <select {...p} value={subjectId} onChange={(e) => setSubjectId(e.target.value)} className={inputClass}>
+                  <option value="">None</option>
+                  {subjects.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
+                </select>
+              )}
+            </Field>
+            <Field id={IDS.termId} label={`${LABELS.termId} (optional)`} error={errors.termId}>
+              {(p) => (
+                <select {...p} value={termId} onChange={(e) => setTermId(e.target.value)} className={inputClass}>
+                  <option value="">None</option>
+                  {terms.map((t) => <option key={t.id} value={t.id}>{t.name}{t.is_current ? ' (current)' : ''}</option>)}
+                </select>
+              )}
+            </Field>
+            <Field id={IDS.timeLimit} label={`${LABELS.timeLimit} in minutes (optional)`} hint="Leave blank for no limit." error={errors.timeLimit}>
+              {(p) => <input {...p} type="number" inputMode="numeric" min="1" max="600" step="1" value={timeLimit} onChange={(e) => setTimeLimit(e.target.value)} className={inputClass} />}
+            </Field>
           </div>
 
-          <label className="flex items-center gap-2 text-sm font-medium text-slate-700">
+          <label className="flex items-center gap-2 min-h-10 text-sm font-medium text-slate-800">
             <input type="checkbox" checked={countTowardGrade}
               onChange={(e) => setCountTowardGrade(e.target.checked)}
-              className="h-4 w-4 rounded border-slate-300 accent-slate-900" />
+              className="h-5 w-5 rounded border-slate-300 accent-slate-900" />
             Count toward term grade
           </label>
 
           {countTowardGrade && (
-            <div className="grid grid-cols-2 gap-3 rounded-lg border border-slate-200 bg-slate-50 p-3">
-              <div>
-                <label className="block text-xs font-medium text-slate-500">Assessment name</label>
-                <input value={assessmentName} onChange={(e) => setAssessmentName(e.target.value)}
-                  placeholder={title || 'Defaults to quiz title'}
-                  className="mt-1 w-full rounded-md border border-slate-300 px-3 py-2 text-sm" />
-              </div>
-              <div>
-                <label className="block text-xs font-medium text-slate-500">Max marks for assessment</label>
-                <input type="number" min="1" step="1" value={assessmentMaxMarks}
-                  onChange={(e) => setAssessmentMaxMarks(e.target.value)}
-                  className="mt-1 w-full rounded-md border border-slate-300 px-3 py-2 text-sm" />
-              </div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 rounded-lg border border-slate-200 bg-slate-50 p-3">
+              <Field id="quiz-asmt-name" label="Assessment name (optional)" hint="Leave blank to use the quiz title.">
+                {(p) => <input {...p} value={assessmentName} onChange={(e) => setAssessmentName(e.target.value)} placeholder={title} className={inputClass} />}
+              </Field>
+              <Field id={IDS.assessmentMaxMarks} label={LABELS.assessmentMaxMarks} error={errors.assessmentMaxMarks} required>
+                {(p) => <input {...p} type="number" inputMode="numeric" min="1" step="1" value={assessmentMaxMarks} onChange={(e) => setAssessmentMaxMarks(e.target.value)} className={inputClass} />}
+              </Field>
             </div>
           )}
 
           <div className="flex justify-end gap-2">
-            <button type="button" onClick={() => setShowForm(false)}
-              className="px-4 py-2 rounded-lg text-sm text-slate-600 hover:bg-slate-100">Cancel</button>
-            <button type="submit" disabled={saving}
-              className="px-4 py-2 rounded-lg bg-slate-900 text-white text-sm font-medium disabled:opacity-50">
-              {saving ? 'Creating…' : 'Create & add questions'}
-            </button>
+            <Button variant="ghost" onClick={() => setShowForm(false)} disabled={saving}>Cancel</Button>
+            <Button type="submit" loading={saving} loadingText="Creating…">Create &amp; add questions</Button>
           </div>
         </form>
       )}
 
       {quizzes.length === 0 ? (
-        <div className="rounded-xl border border-dashed border-slate-200 bg-white p-10 text-center text-sm text-slate-400">
+        <div className="rounded-xl border border-dashed border-slate-300 bg-white p-10 text-center text-sm text-slate-600">
           No quizzes yet. Create one above.
         </div>
       ) : (
         <div className="space-y-2">
           {quizzes.map((q) => (
             <Fragment key={q.id}>
-              <div className="flex items-center gap-4 bg-white border border-slate-100 rounded-xl px-5 py-3">
-                <div className="flex-1 min-w-0">
+              <div className="flex flex-wrap items-center gap-x-4 gap-y-2 bg-white border border-slate-200 rounded-xl px-5 py-3">
+                <div className="flex-1 min-w-[12rem]">
                   <div className="flex items-center gap-2 flex-wrap">
                     <p className="font-medium text-slate-800 truncate">{q.title}</p>
                     {q.linkedAssessmentId && (
                       <span className="text-xs bg-violet-100 text-violet-700 px-1.5 py-0.5 rounded font-medium">Counts toward grade</span>
                     )}
                   </div>
-                  <p className="text-xs text-slate-400 mt-0.5">
+                  <p className="text-xs text-slate-500 mt-0.5">
                     {(q.class as any)?.name ?? '—'}
                     {(q.subject as any)?.name ? ` · ${(q.subject as any).name}` : ''}
                     {q.time_limit_mins ? ` · ${q.time_limit_mins} min` : ''}
                   </p>
                 </div>
                 <span className={`text-xs font-medium px-2 py-0.5 rounded-full ${
-                  q.is_published ? 'bg-emerald-100 text-emerald-700' : 'bg-slate-100 text-slate-500'
+                  q.is_published ? 'bg-emerald-100 text-emerald-800' : 'bg-slate-100 text-slate-600'
                 }`}>
                   {q.is_published ? 'Published' : 'Draft'}
                 </span>
-                <div className="flex gap-2">
+                <div className="flex flex-wrap gap-2">
                   <Link href={`/teacher/quizzes/${q.id}`}
-                    className="text-xs border border-slate-200 px-3 py-1 rounded-lg hover:bg-slate-50 text-slate-600">
+                    className="min-h-9 inline-flex items-center text-xs border border-slate-300 px-3 rounded-lg hover:bg-slate-50 text-slate-700">
                     Edit questions
                   </Link>
                   <button onClick={() => togglePublish(q.id, q.is_published)}
-                    className={`text-xs px-3 py-1 rounded-lg font-medium transition-colors ${
+                    disabled={publishingId === q.id}
+                    aria-busy={publishingId === q.id || undefined}
+                    aria-label={`${q.is_published ? 'Unpublish' : 'Publish'} ${q.title}`}
+                    className={`min-h-9 text-xs px-3 rounded-lg font-medium transition-colors disabled:opacity-50 ${
                       q.is_published
-                        ? 'border border-slate-200 text-slate-600 hover:bg-slate-50'
-                        : 'bg-emerald-600 text-white hover:bg-emerald-500'
+                        ? 'border border-slate-300 text-slate-700 hover:bg-slate-50'
+                        : 'bg-emerald-700 text-white hover:bg-emerald-800'
                     }`}>
-                    {q.is_published ? 'Unpublish' : 'Publish'}
+                    {publishingId === q.id ? 'Saving…' : q.is_published ? 'Unpublish' : 'Publish'}
                   </button>
                   {q.linkedAssessmentId ? (
-                    <button onClick={() => handleUnlink(q.id)} className="text-xs border border-slate-200 px-3 py-1 rounded-lg hover:bg-slate-50 text-violet-600">
+                    <button onClick={() => handleUnlink(q.id)} className="min-h-9 text-xs border border-slate-300 px-3 rounded-lg hover:bg-slate-50 text-violet-700">
                       Unlink
                     </button>
                   ) : (
-                    <button onClick={() => setLinkingId(linkingId === q.id ? null : q.id)} className="text-xs border border-slate-200 px-3 py-1 rounded-lg hover:bg-slate-50 text-violet-600">
+                    <button onClick={() => setLinkingId(linkingId === q.id ? null : q.id)} aria-expanded={linkingId === q.id} className="min-h-9 text-xs border border-slate-300 px-3 rounded-lg hover:bg-slate-50 text-violet-700">
                       Link to gradebook
                     </button>
                   )}

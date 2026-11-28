@@ -2,6 +2,7 @@
 
 import { useState } from 'react';
 import { createClient } from '@/lib/supabase/client';
+import { getCurrentUserRow } from '@/lib/supabase/currentUser';
 import { useRouter } from 'next/navigation';
 import { useModuleAccess } from '@/lib/hooks/useModuleAccess';
 import AiCommentButton from './AiCommentButton';
@@ -34,7 +35,7 @@ export default function CommentForm({
   async function save() {
     setSaving(true);
     setError('');
-    const { data: userRow } = await supabase.from('users').select('id, school_id').maybeSingle();
+    const userRow = await getCurrentUserRow('id, school_id');
     const { error: upsertErr } = await supabase.from('student_report_cards').upsert({
       school_id: userRow?.school_id,
       student_id: studentId,
@@ -57,7 +58,7 @@ export default function CommentForm({
     if (!(await confirm({ title: 'Sign off this report card?', body: 'It will be locked from further teacher edits.', confirmLabel: 'Sign off' }))) return;
     setSigning(true);
     setError('');
-    const { data: userRow } = await supabase.from('users').select('id, school_id').maybeSingle();
+    const userRow = await getCurrentUserRow('id, school_id');
     // Save the current comment text first, then sign — a single upsert with
     // both the comment and locked_at set in one write.
     const { error: signErr } = await supabase.from('student_report_cards').upsert({
