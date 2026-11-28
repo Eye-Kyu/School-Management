@@ -115,7 +115,7 @@ export default function PaybillDashboard() {
       {loadError && <p role="alert" className="text-sm text-red-600 bg-red-50 rounded px-3 py-2">{loadError}</p>}
 
       {loading ? (
-        <div className="rounded-xl border border-dashed border-slate-200 bg-white p-10 text-center text-sm text-slate-400">Loading…</div>
+        <div className="rounded-xl border border-dashed border-slate-200 bg-white p-10 text-center text-sm text-slate-500">Loading…</div>
       ) : (
         <>
           {tab === 'unmatched' && <UnmatchedQueue rows={unmatched} students={students} feeBalances={feeBalances} onChanged={load} />}
@@ -140,7 +140,7 @@ function UnmatchedQueue({
   const [matching, setMatching] = useState<UnmatchedTxn | null>(null);
 
   if (rows.length === 0) {
-    return <div className="rounded-xl border border-dashed border-slate-200 bg-white p-10 text-center text-sm text-slate-400">No unmatched Paybill transactions.</div>;
+    return <div className="rounded-xl border border-dashed border-slate-200 bg-white p-10 text-center text-sm text-slate-500">No unmatched Paybill transactions.</div>;
   }
 
   return (
@@ -167,7 +167,7 @@ function UnmatchedQueue({
                   <td className="px-4 py-2.5 text-slate-600">{r.bill_reference_number}</td>
                   <td className="px-4 py-2.5 text-right font-semibold text-slate-800">{fmt(r.amount, r.currency)}</td>
                   <td className="px-4 py-2.5 text-xs text-slate-500 max-w-xs">{r.reconciliation_notes ?? '—'}</td>
-                  <td className="px-4 py-2.5 text-right text-xs text-slate-400">
+                  <td className="px-4 py-2.5 text-right text-xs text-slate-500">
                     {new Date(r.created_at).toLocaleString('en-KE', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', hour12: true })}
                   </td>
                   <td className="px-4 py-2.5 text-center">
@@ -244,7 +244,11 @@ function MatchModal({
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
-    if (!studentId) return;
+    if (!studentId) {
+      setError(query.trim() ? 'Choose the student from the list under the search box.' : 'Search for the student this payment is for, then choose them.');
+      firstFieldRef.current?.focus();
+      return;
+    }
     setSaving(true);
     setError('');
     try {
@@ -294,15 +298,15 @@ function MatchModal({
           {!studentId && query.trim() && (
             <div className="mt-1 max-h-40 overflow-y-auto border border-slate-200 rounded">
               {matches.length === 0 ? (
-                <p className="text-xs text-slate-400 px-3 py-2">No students match.</p>
+                <p className="text-sm text-slate-600 px-3 py-2">No students match.</p>
               ) : matches.map((s) => (
                 <button
                   key={s.id}
                   type="button"
                   onClick={() => { setStudentId(s.id); setQuery(''); }}
-                  className="block w-full text-left px-3 py-1.5 text-sm hover:bg-slate-50"
+                  className="block w-full min-h-10 text-left px-3 py-2 text-base sm:text-sm hover:bg-slate-50 focus-visible:bg-slate-100 focus-visible:outline-none"
                 >
-                  {s.user.full_name} <span className="text-xs text-slate-400">({s.admission_no})</span>
+                  {s.user.full_name} <span className="text-xs text-slate-600">({s.admission_no})</span>
                 </button>
               ))}
             </div>
@@ -344,8 +348,8 @@ function MatchModal({
         {error && <p role="alert" className="text-sm text-red-600 bg-red-50 rounded px-3 py-2">{error}</p>}
 
         <div className="flex justify-end gap-2 pt-1">
-          <button type="button" onClick={onClose} className="text-sm px-3 py-1.5 rounded border border-slate-300 hover:bg-slate-50">Cancel</button>
-          <button type="submit" disabled={!studentId || saving} className="text-sm px-3 py-1.5 rounded bg-slate-900 text-white disabled:opacity-50">
+          <button type="button" onClick={onClose} className="min-h-10 text-sm px-4 rounded-lg border border-slate-300 hover:bg-slate-50">Cancel</button>
+          <button type="submit" disabled={saving} aria-busy={saving || undefined} className="min-h-10 text-sm px-4 rounded-lg bg-slate-900 text-white hover:bg-slate-700 disabled:opacity-50">
             {saving ? 'Matching…' : 'Match'}
           </button>
         </div>
@@ -388,13 +392,18 @@ function OverpaymentQueue({ rows, onChanged }: { rows: OverpaymentTxn[]; onChang
 
   async function submitResolve(e: React.FormEvent) {
     e.preventDefault();
-    if (!resolving || !resolution.trim()) return;
+    if (!resolving) return;
+    if (!resolution.trim()) {
+      setError('Say how the overpayment was resolved, e.g. credited to next term or refunded by M-Pesa.');
+      firstFieldRef.current?.focus();
+      return;
+    }
     setSaving(true);
     setError('');
     try {
       await apiFetch(`/payments/paybill/${resolving.id}/resolve-overpayment`, {
         method: 'POST',
-        body: JSON.stringify({ resolution }),
+        body: JSON.stringify({ resolution: resolution.trim() }),
       });
       posthog.capture('paybill_overpayment_resolved', { amount: resolving.amount, currency: resolving.currency });
       setResolving(null);
@@ -407,7 +416,7 @@ function OverpaymentQueue({ rows, onChanged }: { rows: OverpaymentTxn[]; onChang
   }
 
   if (rows.length === 0) {
-    return <div className="rounded-xl border border-dashed border-slate-200 bg-white p-10 text-center text-sm text-slate-400">No overpayments awaiting resolution.</div>;
+    return <div className="rounded-xl border border-dashed border-slate-200 bg-white p-10 text-center text-sm text-slate-500">No overpayments awaiting resolution.</div>;
   }
 
   return (
@@ -433,18 +442,18 @@ function OverpaymentQueue({ rows, onChanged }: { rows: OverpaymentTxn[]; onChang
                     <td className="px-4 py-2.5 font-mono text-xs">{r.mpesa_receipt_number}</td>
                     <td className="px-4 py-2.5">
                       <p className="font-medium text-slate-800">{r.matched_student?.user.full_name ?? '—'}</p>
-                      <p className="text-xs text-slate-400">{r.matched_student?.admission_no}</p>
+                      <p className="text-xs text-slate-500">{r.matched_student?.admission_no}</p>
                     </td>
                     <td className="px-4 py-2.5 text-right font-semibold text-slate-800">{fmt(r.amount, r.currency)}</td>
                     <td className="px-4 py-2.5 text-xs text-slate-500 max-w-xs">{r.reconciliation_notes ?? '—'}</td>
-                    <td className="px-4 py-2.5 text-right text-xs text-slate-400">
+                    <td className="px-4 py-2.5 text-right text-xs text-slate-500">
                       {new Date(r.created_at).toLocaleString('en-KE', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', hour12: true })}
                     </td>
                     <td className="px-4 py-2.5 text-center">
                       {resolved ? (
                         <span className="text-xs text-emerald-600 font-medium">Resolved</span>
                       ) : (
-                        <button onClick={() => openResolve(r)} className="text-xs px-2 py-1 rounded border border-slate-300 hover:bg-slate-50">
+                        <button onClick={() => openResolve(r)} className="min-h-9 text-xs px-3 rounded-lg border border-slate-300 hover:bg-slate-50">
                           Record resolution
                         </button>
                       )}
@@ -487,8 +496,8 @@ function OverpaymentQueue({ rows, onChanged }: { rows: OverpaymentTxn[]; onChang
             </div>
             {error && <p role="alert" className="text-sm text-red-600 bg-red-50 rounded px-3 py-2">{error}</p>}
             <div className="flex justify-end gap-2 pt-1">
-              <button type="button" onClick={() => setResolving(null)} className="text-sm px-3 py-1.5 rounded border border-slate-300 hover:bg-slate-50">Cancel</button>
-              <button type="submit" disabled={!resolution.trim() || saving} className="text-sm px-3 py-1.5 rounded bg-slate-900 text-white disabled:opacity-50">
+              <button type="button" onClick={() => setResolving(null)} className="min-h-10 text-sm px-4 rounded-lg border border-slate-300 hover:bg-slate-50">Cancel</button>
+              <button type="submit" disabled={saving} aria-busy={saving || undefined} className="min-h-10 text-sm px-4 rounded-lg bg-slate-900 text-white hover:bg-slate-700 disabled:opacity-50">
                 {saving ? 'Saving…' : 'Save'}
               </button>
             </div>
@@ -540,42 +549,46 @@ function UnifiedFeed({ students }: { students: StudentOption[] }) {
   return (
     <div className="space-y-3">
       <form
-        onSubmit={(e) => { e.preventDefault(); load({ studentId: studentId || undefined, from: from || undefined, to: to || undefined }); }}
+        onSubmit={(e) => {
+          e.preventDefault();
+          if (from && to && to < from) { setError('The “To” date cannot be before the “From” date.'); return; }
+          load({ studentId: studentId || undefined, from: from || undefined, to: to || undefined });
+        }}
         className="bg-white border border-slate-200 rounded-xl p-4 flex flex-wrap gap-3 items-end"
       >
         <div>
-          <label className="block text-xs font-medium text-slate-600 mb-1">Student</label>
-          <select value={studentId} onChange={(e) => setStudentId(e.target.value)} className="rounded border border-slate-300 px-2 py-1.5 text-sm min-w-[10rem]">
+          <label htmlFor="feed-student" className="block text-xs font-medium text-slate-700 mb-1">Student</label>
+          <select id="feed-student" value={studentId} onChange={(e) => setStudentId(e.target.value)} className="min-h-10 rounded-lg border border-slate-300 bg-white px-2 text-base sm:text-sm min-w-[10rem]">
             <option value="">All students</option>
             {students.map((s) => <option key={s.id} value={s.id}>{s.user.full_name} ({s.admission_no})</option>)}
           </select>
         </div>
         <div>
-          <label className="block text-xs font-medium text-slate-600 mb-1">From</label>
-          <input type="date" value={from} onChange={(e) => setFrom(e.target.value)} className="rounded border border-slate-300 px-2 py-1.5 text-sm" />
+          <label htmlFor="feed-from" className="block text-xs font-medium text-slate-700 mb-1">From</label>
+          <input id="feed-from" type="date" value={from} onChange={(e) => setFrom(e.target.value)} className="min-h-10 rounded-lg border border-slate-300 bg-white px-2 text-base sm:text-sm" />
         </div>
         <div>
-          <label className="block text-xs font-medium text-slate-600 mb-1">To</label>
-          <input type="date" value={to} onChange={(e) => setTo(e.target.value)} className="rounded border border-slate-300 px-2 py-1.5 text-sm" />
+          <label htmlFor="feed-to" className="block text-xs font-medium text-slate-700 mb-1">To</label>
+          <input id="feed-to" type="date" min={from || undefined} value={to} onChange={(e) => setTo(e.target.value)} className="min-h-10 rounded-lg border border-slate-300 bg-white px-2 text-base sm:text-sm" />
         </div>
         <div>
-          <label className="block text-xs font-medium text-slate-600 mb-1">Source</label>
-          <select value={source} onChange={(e) => setSource(e.target.value as typeof source)} className="rounded border border-slate-300 px-2 py-1.5 text-sm">
+          <label htmlFor="feed-source" className="block text-xs font-medium text-slate-700 mb-1">Source</label>
+          <select id="feed-source" value={source} onChange={(e) => setSource(e.target.value as typeof source)} className="min-h-10 rounded-lg border border-slate-300 bg-white px-2 text-base sm:text-sm">
             <option value="all">All sources</option>
             <option value="manual">Manual</option>
             <option value="paystack">Paystack</option>
             <option value="paybill">Paybill</option>
           </select>
         </div>
-        <button type="submit" className="text-sm px-3 py-1.5 rounded bg-slate-900 text-white">Apply</button>
+        <button type="submit" className="min-h-10 text-sm px-4 rounded-lg bg-slate-900 text-white hover:bg-slate-700">Apply filters</button>
       </form>
 
       {error && <p role="alert" className="text-sm text-red-600 bg-red-50 rounded px-3 py-2">{error}</p>}
 
       {loading ? (
-        <div className="rounded-xl border border-dashed border-slate-200 bg-white p-10 text-center text-sm text-slate-400">Loading…</div>
+        <div className="rounded-xl border border-dashed border-slate-200 bg-white p-10 text-center text-sm text-slate-500">Loading…</div>
       ) : filtered.length === 0 ? (
-        <div className="rounded-xl border border-dashed border-slate-200 bg-white p-10 text-center text-sm text-slate-400">No payments match these filters.</div>
+        <div className="rounded-xl border border-dashed border-slate-200 bg-white p-10 text-center text-sm text-slate-500">No payments match these filters.</div>
       ) : (
         <div className="bg-white border border-slate-200 rounded-xl overflow-hidden">
           <TableScroll label="Paybill payments">
@@ -598,12 +611,12 @@ function UnifiedFeed({ students }: { students: StudentOption[] }) {
                     </td>
                     <td className="px-4 py-2.5">
                       <p className="font-medium text-slate-800">{r.studentName ?? '—'}</p>
-                      <p className="text-xs text-slate-400">{r.admissionNo ?? '—'}</p>
+                      <p className="text-xs text-slate-500">{r.admissionNo ?? '—'}</p>
                     </td>
                     <td className="px-4 py-2.5 text-xs text-slate-500 font-mono">{r.reference ?? '—'}</td>
                     <td className="px-4 py-2.5 text-right font-semibold text-slate-800">{fmt(r.amount, r.currency)}</td>
                     <td className="px-4 py-2.5 text-center text-xs text-slate-500">{r.status}</td>
-                    <td className="px-4 py-2.5 text-right text-xs text-slate-400">
+                    <td className="px-4 py-2.5 text-right text-xs text-slate-500">
                       {new Date(r.createdAt).toLocaleString('en-KE', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', hour12: true })}
                     </td>
                   </tr>
