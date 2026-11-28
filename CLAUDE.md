@@ -611,6 +611,12 @@ older code still hand-rolls these; don't refactor a page purely to adopt them.
   (`feedUnreadTotal`, mirrored by the API's `getUnreadCount`); reminders
   ("awaiting your action") are not counted there because they clear when the
   task is done, and are badged on their sidebar page instead.
+- Show Supabase Auth errors through `friendlyAuthError()` (`lib/auth/authMessages.ts`),
+  never raw. Sign-in only checks that a password was entered: length rules
+  apply when setting a password, not when signing in with an older one.
+- Due dates and deadlines are calendar days: compare with `daysUntil()`, never
+  `new Date('YYYY-MM-DD') < new Date()` (that is 03:00 on the day in Kenya, so
+  work and slips closed 21 hours early).
 - `components/documents/DocumentUploadForm.tsx` is the one upload form
   (library, admin, attachments); `FileBadge` replaces emoji file icons.
 - Rules the kit encodes: controls use `rounded-lg`; icon-only buttons need

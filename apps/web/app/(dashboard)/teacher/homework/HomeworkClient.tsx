@@ -333,7 +333,7 @@ function AssignmentList({
                 )}
               </div>
               {a.description && <p className="text-xs text-slate-500 truncate">{a.description}</p>}
-              <div className="flex items-center gap-2 text-xs text-slate-400">
+              <div className="flex items-center gap-2 text-xs text-slate-500">
                 <span>{a.class?.name}</span>
                 <span>·</span>
                 <span className={isOverdue(a.due_date) ? 'text-red-500 font-medium' : ''}>
@@ -393,8 +393,21 @@ function RetrofitLinkForm({
       setError('Set a max score on this homework (via "Grade submissions") before linking it.');
       return;
     }
-    if (!subjectId || !classId || !termId || !maxMarks) {
-      setError('Fill in all fields.');
+    // Was "Fill in all fields." with no hint which.
+    const missing = [
+      !name.trim() && 'an assessment name',
+      !maxMarks.trim() && 'max marks',
+      !subjectId && 'a subject',
+      !termId && 'a term',
+      !classId && 'a class',
+    ].filter(Boolean) as string[];
+    if (missing.length) {
+      setError(`Add ${missing.join(', ').replace(/, ([^,]*)$/, ' and $1')}.`);
+      return;
+    }
+    const mm = Number(maxMarks);
+    if (!Number.isInteger(mm) || mm < 1 || mm > 1000) {
+      setError('Max marks must be a whole number from 1 to 1,000.');
       return;
     }
     setSaving(true);
@@ -402,7 +415,7 @@ function RetrofitLinkForm({
     try {
       const res = await apiFetch<LinkPreview | { id: string }>(`/homework/${homework.id}/link-to-gradebook`, {
         method: 'POST',
-        body: JSON.stringify({ name, subjectId, classId, termId, maxMarks: Number(maxMarks), confirmed: confirmed || undefined }),
+        body: JSON.stringify({ name: name.trim(), subjectId, classId, termId, maxMarks: mm, confirmed: confirmed || undefined }),
       });
       if ('preview' in res && res.preview) {
         setPreview(res);
@@ -419,32 +432,32 @@ function RetrofitLinkForm({
   return (
     <div className="rounded-lg border border-violet-200 bg-violet-50 px-4 py-3 space-y-3">
       <p className="text-sm font-medium text-slate-700">Link to gradebook</p>
-      {error && <p className="text-xs text-red-600">{error}</p>}
+      {error && <p role="alert" className="text-sm text-rose-700">{error}</p>}
       <div className="grid grid-cols-2 gap-2">
         <div>
-          <label className="block text-xs font-medium text-slate-500">Assessment name</label>
-          <input value={name} onChange={(e) => setName(e.target.value)} className="mt-1 w-full rounded-md border border-slate-300 px-2 py-1.5 text-sm" />
+          <label htmlFor="homework-f1" className="block text-xs font-medium text-slate-500">Assessment name</label>
+          <input id="homework-f1" value={name} onChange={(e) => setName(e.target.value)} className="mt-1 w-full rounded-md border border-slate-300 px-2 py-1.5 text-sm" />
         </div>
         <div>
-          <label className="block text-xs font-medium text-slate-500">Max marks</label>
-          <input type="number" min="1" step="1" value={maxMarks} onChange={(e) => setMaxMarks(e.target.value)} className="mt-1 w-full rounded-md border border-slate-300 px-2 py-1.5 text-sm" />
+          <label htmlFor="homework-f2" className="block text-xs font-medium text-slate-500">Max marks</label>
+          <input id="homework-f2" type="number" min="1" step="1" value={maxMarks} onChange={(e) => setMaxMarks(e.target.value)} className="mt-1 w-full rounded-md border border-slate-300 px-2 py-1.5 text-sm" />
         </div>
         <div>
-          <label className="block text-xs font-medium text-slate-500">Subject</label>
-          <select value={subjectId} onChange={(e) => setSubjectId(e.target.value)} className="mt-1 w-full rounded-md border border-slate-300 px-2 py-1.5 text-sm">
+          <label htmlFor="homework-f3" className="block text-xs font-medium text-slate-500">Subject</label>
+          <select id="homework-f3" value={subjectId} onChange={(e) => setSubjectId(e.target.value)} className="mt-1 w-full rounded-md border border-slate-300 px-2 py-1.5 text-sm">
             <option value="">Select subject</option>
             {subjects.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
           </select>
         </div>
         <div>
-          <label className="block text-xs font-medium text-slate-500">Term</label>
-          <select value={termId} onChange={(e) => setTermId(e.target.value)} className="mt-1 w-full rounded-md border border-slate-300 px-2 py-1.5 text-sm">
+          <label htmlFor="homework-f4" className="block text-xs font-medium text-slate-500">Term</label>
+          <select id="homework-f4" value={termId} onChange={(e) => setTermId(e.target.value)} className="mt-1 w-full rounded-md border border-slate-300 px-2 py-1.5 text-sm">
             {terms.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
           </select>
         </div>
         <div className="col-span-2">
-          <label className="block text-xs font-medium text-slate-500">Class</label>
-          <select value={classId} onChange={(e) => setClassId(e.target.value)} className="mt-1 w-full rounded-md border border-slate-300 px-2 py-1.5 text-sm">
+          <label htmlFor="homework-f5" className="block text-xs font-medium text-slate-500">Class</label>
+          <select id="homework-f5" value={classId} onChange={(e) => setClassId(e.target.value)} className="mt-1 w-full rounded-md border border-slate-300 px-2 py-1.5 text-sm">
             {classes.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
           </select>
         </div>
@@ -474,7 +487,7 @@ function RetrofitLinkForm({
                   <li key={i}>{g.studentName}: {g.normalizedScore}/{maxMarks}</li>
                 ))}
                 {preview.gradedCount > preview.sampleGrades.length && (
-                  <li className="text-slate-400">and {preview.gradedCount - preview.sampleGrades.length} more…</li>
+                  <li className="text-slate-500">and {preview.gradedCount - preview.sampleGrades.length} more…</li>
                 )}
               </ul>
             )}

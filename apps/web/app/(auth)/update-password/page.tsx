@@ -5,6 +5,8 @@ import { useRouter } from 'next/navigation';
 import { createClient } from '@/lib/supabase/client';
 import { apiFetch } from '@/lib/api';
 import { Icon } from '@/components/ui/Icon';
+import { Button } from '@/components/ui/Button';
+import { friendlyAuthError } from '@/lib/auth/authMessages';
 
 // Skip static prerendering: see reset-password/page.tsx for rationale.
 export const dynamic = 'force-dynamic';
@@ -38,6 +40,8 @@ export default function UpdatePasswordPage() {
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirm, setShowConfirm] = useState(false);
   const [error, setError] = useState('');
+  const [errorField, setErrorField] = useState<'password' | 'confirm' | null>(null);
+  const [linkExpired, setLinkExpired] = useState(false);
   const [loading, setLoading] = useState(false);
   const [done, setDone] = useState(false);
 
@@ -45,23 +49,23 @@ export default function UpdatePasswordPage() {
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
-    setError('');
-
-    if (password.length < 8) {
-      setError('Password must be at least 8 characters.');
-      return;
-    }
-    if (password !== confirm) {
-      setError('Passwords do not match.');
-      return;
-    }
+    setError(''); setErrorField(null); setLinkExpired(false);
+    const fail = (msg: string, field: 'password' | 'confirm') => {
+      setError(msg); setErrorField(field); document.getElementById(field)?.focus();
+    };
+    if (password.length < 8) return fail(`Use at least 8 characters (${password.length} so far).`, 'password');
+    if (!confirm) return fail('Type the new password again to confirm it.', 'confirm');
+    if (password !== confirm) return fail('The two passwords don’t match.', 'confirm');
 
     setLoading(true);
     const { error: authError } = await supabase.auth.updateUser({ password });
     setLoading(false);
 
     if (authError) {
-      setError(authError.message);
+      const msg = friendlyAuthError(authError.message);
+      setError(msg);
+      // An expired or reused link: give them the way back.
+      setLinkExpired(msg.includes('expired or was already used'));
       return;
     }
 
@@ -73,9 +77,9 @@ export default function UpdatePasswordPage() {
   if (done) {
     return (
       <div className="bg-white p-8 rounded-xl shadow-sm border border-slate-200 text-center space-y-3">
-        <div className="flex justify-center text-green-600"><Icon name="check" className="w-8 h-8" /></div>
+        <div className="flex justify-center text-emerald-700"><Icon name="check" className="w-8 h-8" /></div>
         <h1 className="text-xl font-semibold">Password updated</h1>
-        <p className="text-sm text-slate-500">Redirecting you to sign in…</p>
+        <p role="status" className="text-sm text-slate-600">Taking you to sign in… <a href="/login" className="underline">Go now</a></p>
       </div>
     );
   }
@@ -83,15 +87,16 @@ export default function UpdatePasswordPage() {
   return (
     <div className="bg-white p-8 rounded-xl shadow-sm border border-slate-200">
       <h1 className="text-2xl font-semibold mb-1">Set new password</h1>
-      <p className="text-sm text-slate-500 mb-6">Choose a password you haven't used before.</p>
+      <p className="text-sm text-slate-600 mb-6">Choose a password you haven't used before.</p>
 
       {error && (
-        <p role="alert" className="text-sm text-red-700 bg-red-50 border border-red-200 rounded-md px-3 py-2 mb-4">
+        <p id="update-error" role="alert" className="text-sm text-red-700 bg-red-50 border border-red-200 rounded-md px-3 py-2 mb-4">
           {error}
+          {linkExpired && <> <a href="/reset-password" className="underline font-medium">Send a new link</a></>}
         </p>
       )}
 
-      <form onSubmit={handleSubmit} className="space-y-4">
+      <form onSubmit={handleSubmit} noValidate className="space-y-4">
         <div>
           <label htmlFor="password" className="block text-sm font-medium text-slate-700">
             New password
@@ -99,6 +104,8 @@ export default function UpdatePasswordPage() {
           <div className="relative mt-1">
             <input
               id="password" type={showPassword ? 'text' : 'password'} required value={password}
+              aria-invalid={errorField === 'password' || undefined}
+              aria-describedby={errorField === 'password' ? 'password-hint update-error' : 'password-hint'}
               autoComplete="new-password"
               onChange={(e) => setPassword(e.target.value)}
               className="block w-full rounded-md border border-slate-300 px-3 py-2 pr-10
@@ -110,6 +117,7 @@ export default function UpdatePasswordPage() {
               {showPassword ? <EyeOff /> : <Eye />}
             </button>
           </div>
+          <p id="password-hint" className="mt-1 text-sm text-slate-600">At least 8 characters.</p>
         </div>
         <div>
           <label htmlFor="confirm" className="block text-sm font-medium text-slate-700">
@@ -118,6 +126,8 @@ export default function UpdatePasswordPage() {
           <div className="relative mt-1">
             <input
               id="confirm" type={showConfirm ? 'text' : 'password'} required value={confirm}
+              aria-invalid={errorField === 'confirm' || undefined}
+              aria-describedby={errorField === 'confirm' ? 'update-error' : undefined}
               autoComplete="new-password"
               onChange={(e) => setConfirm(e.target.value)}
               className="block w-full rounded-md border border-slate-300 px-3 py-2 pr-10
@@ -130,13 +140,7 @@ export default function UpdatePasswordPage() {
             </button>
           </div>
         </div>
-        <button
-          type="submit" disabled={loading}
-          className="w-full bg-slate-900 text-white py-2 rounded-md text-sm font-medium
-                     hover:bg-slate-700 disabled:opacity-50 transition-colors"
-        >
-          {loading ? 'Saving…' : 'Set password'}
-        </button>
+        <Button type="submit" loading={loading} loadingText="Saving…" className="w-full">Set password</Button>
       </form>
     </div>
   );

@@ -93,8 +93,15 @@ export default function CurriculumDetailPage() {
   }
 
   function addSubject() {
-    if (!newName.trim()) return;
-    setSubjects((prev) => [...prev, { gradeLevel: Number(newGrade), name: newName.trim(), code: '' }]);
+    const name = newName.trim();
+    // Was a silent no-op on an empty name, and allowed duplicates.
+    if (!name) { setErr('Type the subject name, then add it.'); document.getElementById('curriculumid-f4')?.focus(); return; }
+    if (subjects.some((s) => s.gradeLevel === Number(newGrade) && s.name.toLowerCase() === name.toLowerCase())) {
+      setErr(`${name} is already listed for that grade.`);
+      return;
+    }
+    setErr('');
+    setSubjects((prev) => [...prev, { gradeLevel: Number(newGrade), name, code: '' }]);
     setNewName('');
   }
 
@@ -127,7 +134,7 @@ export default function CurriculumDetailPage() {
     return (
       <div className="space-y-6">
         <BackButton href="/super-admin/curriculum" />
-        <p className="text-sm text-slate-400 text-center py-10">Loading…</p>
+        <p className="text-sm text-slate-500 text-center py-10">Loading…</p>
       </div>
     );
   }
@@ -148,7 +155,7 @@ export default function CurriculumDetailPage() {
   return (
     <div className="space-y-6">
       <BackButton href="/super-admin/curriculum" />
-      {err && <p className="text-sm text-rose-600 bg-rose-50 rounded-lg px-3 py-2">{err}</p>}
+      {err && <p role="alert" className="text-sm text-rose-600 bg-rose-50 rounded-lg px-3 py-2">{err}</p>}
 
       <div className="bg-white border border-slate-200 rounded-xl p-5 space-y-4">
         <div className="flex items-start justify-between gap-4">
@@ -169,13 +176,13 @@ export default function CurriculumDetailPage() {
         {editing ? (
           <form onSubmit={saveProfile} className="space-y-3">
             <div>
-              <label className="block text-xs font-medium text-slate-600 mb-1">Name</label>
-              <input value={name} onChange={(e) => setName(e.target.value)} required
+              <label htmlFor="curriculumid-f1" className="block text-xs font-medium text-slate-600 mb-1">Name</label>
+              <input id="curriculumid-f1" value={name} onChange={(e) => setName(e.target.value)} required
                 className="w-full border border-slate-200 rounded-lg px-3 py-2 text-sm" />
             </div>
             <div>
-              <label className="block text-xs font-medium text-slate-600 mb-1">Description</label>
-              <textarea value={description} onChange={(e) => setDescription(e.target.value)} rows={2}
+              <label htmlFor="curriculumid-f2" className="block text-xs font-medium text-slate-600 mb-1">Description</label>
+              <textarea id="curriculumid-f2" value={description} onChange={(e) => setDescription(e.target.value)} rows={2}
                 className="w-full border border-slate-200 rounded-lg px-3 py-2 text-sm" />
             </div>
             <label className="flex items-center gap-2 text-sm">
@@ -191,7 +198,7 @@ export default function CurriculumDetailPage() {
           <>
             <p className="text-sm text-slate-600">{curriculum.description || '—'}</p>
             {(curriculum.source_url || curriculum.source_verified_on) && (
-              <p className="text-xs text-slate-400">
+              <p className="text-xs text-slate-500">
                 Source:{' '}
                 {curriculum.source_url ? (
                   <a href={curriculum.source_url} target="_blank" rel="noopener noreferrer" className="underline hover:text-slate-600">
@@ -220,13 +227,13 @@ export default function CurriculumDetailPage() {
 
         <div className="bg-white border border-slate-200 rounded-xl p-4 flex items-end gap-3 mb-4">
           <div>
-            <label className="block text-xs font-medium text-slate-600 mb-1">Grade</label>
-            <input type="number" min={0} max={20} value={newGrade} onChange={(e) => setNewGrade(e.target.value)}
+            <label htmlFor="curriculumid-f3" className="block text-xs font-medium text-slate-600 mb-1">Grade</label>
+            <input id="curriculumid-f3" type="number" min={0} max={20} value={newGrade} onChange={(e) => setNewGrade(e.target.value)}
               className="w-20 border border-slate-200 rounded-lg px-3 py-2 text-sm" />
           </div>
           <div className="flex-1">
-            <label className="block text-xs font-medium text-slate-600 mb-1">Subject name</label>
-            <input value={newName} onChange={(e) => setNewName(e.target.value)} placeholder="e.g. Mathematics"
+            <label htmlFor="curriculumid-f4" className="block text-xs font-medium text-slate-600 mb-1">Subject name</label>
+            <input id="curriculumid-f4" value={newName} onChange={(e) => setNewName(e.target.value)} placeholder="e.g. Mathematics"
               onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); addSubject(); } }}
               className="w-full border border-slate-200 rounded-lg px-3 py-2 text-sm" />
           </div>
@@ -236,7 +243,7 @@ export default function CurriculumDetailPage() {
         </div>
 
         {Object.keys(byGrade).length === 0 ? (
-          <div className="rounded-xl border border-dashed border-slate-200 bg-white p-8 text-center text-sm text-slate-400">
+          <div className="rounded-xl border border-dashed border-slate-200 bg-white p-8 text-center text-sm text-slate-500">
             No subjects yet.
           </div>
         ) : (
@@ -244,7 +251,7 @@ export default function CurriculumDetailPage() {
             .sort(([a], [b]) => Number(a) - Number(b))
             .map(([grade, subs]) => (
               <div key={grade} className="mb-3">
-                <p className="text-xs font-semibold text-slate-400 mb-1">
+                <p className="text-xs font-semibold text-slate-500 mb-1">
                   {gradeLevelNameByNumber[Number(grade)] ?? `Grade ${grade}`}
                 </p>
                 <div className="bg-white border border-slate-100 rounded-xl divide-y divide-slate-100">
@@ -268,7 +275,7 @@ export default function CurriculumDetailPage() {
                               </span>
                             )}
                             {hasStrands && (
-                              <button onClick={() => toggleStrands(strandKey)} className="shrink-0 text-xs text-slate-400 hover:text-slate-600">
+                              <button onClick={() => toggleStrands(strandKey)} className="shrink-0 text-xs text-slate-500 hover:text-slate-600">
                                 {expanded ? '▾' : '▸'} {raw!.strands!.length} strand{raw!.strands!.length !== 1 ? 's' : ''}
                               </button>
                             )}

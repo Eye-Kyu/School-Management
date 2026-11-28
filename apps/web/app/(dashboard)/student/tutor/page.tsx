@@ -147,19 +147,25 @@ export default function AiTutorPage() {
 
       {/* Input */}
       <form onSubmit={send} className="border-t border-slate-200 pt-3 pb-2 flex gap-2 shrink-0">
+        <label htmlFor="tutor-question" className="sr-only">Your question</label>
+        {/* Stays enabled while the tutor answers, so focus isn't lost and the
+            next question can be typed; send() ignores submits mid-answer. */}
         <input
+          id="tutor-question"
           value={input}
           onChange={(e) => setInput(e.target.value)}
           placeholder="Ask about any topic from your curriculum…"
-          disabled={sending}
-          className="flex-1 rounded-xl border border-slate-200 px-3 py-2.5 text-base sm:text-sm focus:outline-none focus:ring-2 focus:ring-violet-400"
+          enterKeyHint="send"
+          autoComplete="off"
+          className="flex-1 min-h-11 rounded-xl border border-slate-300 px-3 text-base sm:text-sm focus:outline-none focus:ring-2 focus:ring-violet-400"
         />
         <button
           type="submit"
-          disabled={sending || !input.trim()}
-          className="px-4 py-2.5 rounded-xl bg-violet-600 text-white text-sm font-medium hover:bg-violet-500 disabled:opacity-40 transition-colors"
+          disabled={sending}
+          aria-busy={sending || undefined}
+          className="min-h-11 px-4 rounded-xl bg-violet-700 text-white text-sm font-medium hover:bg-violet-800 disabled:opacity-50 transition-colors"
         >
-          Ask
+          {sending ? 'Answering…' : 'Ask'}
         </button>
       </form>
 

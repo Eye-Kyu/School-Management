@@ -3,7 +3,8 @@
 import { useEffect, useState } from 'react';
 import { apiFetch, ApiError } from '@/lib/api';
 import type { PlatformPermission } from '@school-manager/types';
-import { useConfirm } from '@/components/ui/Feedback';
+import { useConfirm, useToast } from '@/components/ui/Feedback';
+import { normalizePhone, PHONE_HINT } from '@/lib/forms/phone';
 
 const ALL_PERMISSIONS: PlatformPermission[] = [
   'VIEW_SCHOOLS', 'MANAGE_SCHOOLS',
@@ -107,7 +108,7 @@ function UserSearchSection() {
   return (
     <section>
       <h2 className="text-sm font-semibold text-slate-600 mb-3">Search users</h2>
-      <p className="text-xs text-slate-400 mb-3">Cross-tenant search across every school, for support and operations.</p>
+      <p className="text-xs text-slate-500 mb-3">Cross-tenant search across every school, for support and operations.</p>
 
       <div className="bg-white border border-slate-200 rounded-xl p-4 mb-3 grid grid-cols-2 sm:grid-cols-4 gap-3">
         <input
@@ -128,9 +129,9 @@ function UserSearchSection() {
       {err && <p className="text-sm text-red-600 mb-3">{err}</p>}
 
       {loading && !result ? (
-        <p className="text-sm text-slate-400 text-center py-6">Loading…</p>
+        <p className="text-sm text-slate-500 text-center py-6">Loading…</p>
       ) : !result || result.rows.length === 0 ? (
-        <p className="text-sm text-slate-400 bg-white border border-dashed border-slate-200 rounded-xl px-5 py-6 text-center">
+        <p className="text-sm text-slate-500 bg-white border border-dashed border-slate-200 rounded-xl px-5 py-6 text-center">
           No matching users.
         </p>
       ) : (
@@ -174,7 +175,7 @@ function UserSearchSection() {
             </table>
           </div>
           <div className="flex items-center justify-between mt-3">
-            <p className="text-xs text-slate-400">Page {result.page} of {totalPages} ({result.total} results)</p>
+            <p className="text-xs text-slate-500">Page {result.page} of {totalPages} ({result.total} results)</p>
             <div className="flex gap-2">
               <button onClick={() => setPage((p) => Math.max(1, p - 1))} disabled={page <= 1 || loading}
                 className="px-3 py-1.5 rounded-lg text-xs font-medium border border-slate-200 hover:bg-slate-50 disabled:opacity-40">
@@ -206,18 +207,32 @@ function SuperAdminCard({ admin, onUpdated }: { admin: SuperAdminAccount; onUpda
     });
   }
 
+  const confirm = useConfirm();
+  const toast = useToast();
+
   async function save() {
-    setSaving(true);
     setErr('');
+    const before = new Set(admin.platform_permissions);
+    const added = [...permissions].filter((p) => !before.has(p));
+    const removed = [...before].filter((p) => !permissions.has(p));
+    if (added.length === 0 && removed.length === 0) { setEditing(false); return; }
+    // Platform permissions are security access; say exactly what changes.
+    const lines = [
+      added.length ? `Gives: ${added.map((p) => PERMISSION_LABELS[p]).join(', ')}` : '',
+      removed.length ? `Removes: ${removed.map((p) => PERMISSION_LABELS[p]).join(', ')}` : '',
+    ].filter(Boolean).join('\n');
+    if (!(await confirm({ title: `Change ${admin.full_name}'s permissions?`, body: lines, confirmLabel: 'Save permissions', tone: removed.length ? 'danger' : 'default' }))) return;
+    setSaving(true);
     try {
       await apiFetch(`/super-admin/platform-users/super-admins/${admin.id}/permissions`, {
         method: 'PATCH',
         body: JSON.stringify({ permissions: [...permissions] }),
       });
       setEditing(false);
+      toast.success(`${admin.full_name}'s permissions updated`);
       onUpdated();
     } catch (e) {
-      setErr(e instanceof ApiError ? e.message : 'Failed to update permissions');
+      setErr(e instanceof ApiError ? e.message : 'Could not update permissions');
     } finally {
       setSaving(false);
     }
@@ -225,11 +240,11 @@ function SuperAdminCard({ admin, onUpdated }: { admin: SuperAdminAccount; onUpda
 
   return (
     <div className="bg-white border border-slate-200 rounded-xl p-5 space-y-3">
-      {err && <p className="text-sm text-rose-600 bg-rose-50 rounded px-3 py-2">{err}</p>}
+      {err && <p role="alert" className="text-sm text-rose-800 bg-rose-50 border border-rose-200 rounded-lg px-3 py-2">{err}</p>}
       <div className="flex items-center justify-between">
         <div>
           <p className="font-semibold text-slate-800">{admin.full_name}</p>
-          <p className="text-xs text-slate-400 mt-0.5">{admin.email ?? admin.phone ?? '—'}</p>
+          <p className="text-xs text-slate-500 mt-0.5">{admin.email ?? admin.phone ?? '—'}</p>
         </div>
         <button
           onClick={() => setEditing((v) => !v)}
@@ -290,12 +305,17 @@ function SuperAdminsSection() {
 
   async function createSuperAdmin(e: React.FormEvent) {
     e.preventDefault();
-    setCreating(true);
     setErr('');
+    const normalized = normalizePhone(phone);
+    if (fullName.trim().length < 2) { setErr('Enter their full name.'); return; }
+    if (!email.trim() && !normalized) { setErr('Give an email address or a phone number so they can sign in.'); return; }
+    if (email.trim() && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) { setErr('Enter a full email address.'); return; }
+    if (normalized && !/^\+\d{7,15}$/.test(normalized)) { setErr(`Enter a valid phone number, ${PHONE_HINT}`); return; }
+    setCreating(true);
     try {
       const res = await apiFetch<{ email: string | null; phone: string | null; temporaryPassword: string }>(
         '/super-admin/platform-users/super-admins',
-        { method: 'POST', body: JSON.stringify({ fullName, email: email || undefined, phone: phone || undefined }) },
+        { method: 'POST', body: JSON.stringify({ fullName: fullName.trim(), email: email.trim() || undefined, phone: normalized || undefined }) },
       );
       setCreatedCreds(res);
       setFullName(''); setEmail(''); setPhone(''); setShowForm(false);
@@ -334,16 +354,16 @@ function SuperAdminsSection() {
       {showForm && (
         <form onSubmit={createSuperAdmin} className="bg-white border border-slate-200 rounded-xl p-4 grid grid-cols-2 sm:grid-cols-3 gap-3 mb-3">
           <div className="col-span-2 sm:col-span-1">
-            <label className="block text-xs font-medium text-slate-500 mb-1">Full name</label>
-            <input value={fullName} onChange={(e) => setFullName(e.target.value)} required className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm" />
+            <label htmlFor="users-f1" className="block text-xs font-medium text-slate-500 mb-1">Full name</label>
+            <input id="users-f1" value={fullName} onChange={(e) => setFullName(e.target.value)} required className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm" />
           </div>
           <div>
-            <label className="block text-xs font-medium text-slate-500 mb-1">Email</label>
-            <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm" />
+            <label htmlFor="users-f2" className="block text-xs font-medium text-slate-500 mb-1">Email</label>
+            <input id="users-f2" type="email" value={email} onChange={(e) => setEmail(e.target.value)} className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm" />
           </div>
           <div>
-            <label className="block text-xs font-medium text-slate-500 mb-1">Phone</label>
-            <input value={phone} onChange={(e) => setPhone(e.target.value)} className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm" />
+            <label htmlFor="users-f3" className="block text-xs font-medium text-slate-500 mb-1">Phone</label>
+            <input id="users-f3" value={phone} onChange={(e) => setPhone(e.target.value)} className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm" />
           </div>
           <div className="col-span-2 sm:col-span-3 flex items-end">
             <button type="submit" disabled={creating} className="rounded-lg bg-slate-900 text-white px-4 py-2 text-sm font-medium hover:bg-slate-700 disabled:opacity-50">
@@ -354,7 +374,7 @@ function SuperAdminsSection() {
       )}
 
       {!admins ? (
-        <p className="text-sm text-slate-400 text-center py-6">Loading…</p>
+        <p className="text-sm text-slate-500 text-center py-6">Loading…</p>
       ) : (
         <div className="space-y-3">
           {admins.map((a) => <SuperAdminCard key={a.id} admin={a} onUpdated={load} />)}

@@ -179,7 +179,7 @@ function PackageSection({
   return (
     <section>
       <h2 className="text-sm font-semibold text-slate-600 mb-3">Package</h2>
-      {err && <p className="text-sm text-rose-600 bg-rose-50 rounded px-3 py-2 mb-3">{err}</p>}
+      {err && <p role="alert" className="text-sm text-rose-600 bg-rose-50 rounded px-3 py-2 mb-3">{err}</p>}
       <div className="bg-white border border-slate-200 rounded-xl p-5 space-y-4">
         {subscription?.package ? (
           <div>
@@ -187,10 +187,10 @@ function PackageSection({
             <p className="text-sm text-slate-500">
               {subscription.package.currency} {subscription.package.price.toLocaleString()} /{subscription.package.billing_cycle === 'MONTHLY' ? 'mo' : 'yr'}
             </p>
-            <p className="text-xs text-slate-400 mt-1">Since {new Date(subscription.started_at).toLocaleDateString()}</p>
+            <p className="text-xs text-slate-500 mt-1">Since {new Date(subscription.started_at).toLocaleDateString()}</p>
           </div>
         ) : (
-          <p className="text-sm text-slate-400">No package assigned yet.</p>
+          <p className="text-sm text-slate-500">No package assigned yet.</p>
         )}
 
         {!preview && (
@@ -205,7 +205,7 @@ function PackageSection({
                 <option key={p.id} value={p.id}>{p.name} — {p.currency} {p.price.toLocaleString()}</option>
               ))}
             </select>
-            {previewLoading && <p className="text-xs text-slate-400 mt-2">Loading preview…</p>}
+            {previewLoading && <p className="text-xs text-slate-500 mt-2">Loading preview…</p>}
           </div>
         )}
 
@@ -216,7 +216,7 @@ function PackageSection({
                 <p className="text-sm text-slate-500">
                   {preview.currentPackage?.name ?? 'No package'} → <span className="font-semibold text-slate-800">{preview.targetPackage.name}</span>
                 </p>
-                <p className="text-xs text-slate-400 mt-0.5">
+                <p className="text-xs text-slate-500 mt-0.5">
                   {preview.priceDifference === 0 ? 'Same price' : `${preview.priceDifference > 0 ? '+' : ''}${preview.targetPackage.currency} ${preview.priceDifference.toLocaleString()}`}
                 </p>
               </div>
@@ -240,7 +240,7 @@ function PackageSection({
                     <label key={m.key} className="flex items-center gap-2 text-sm text-slate-700">
                       <input type="checkbox" checked={preserveKeys.has(m.key)} onChange={() => togglePreserve(m.key)} />
                       {m.name}
-                      <span className="text-xs text-slate-400">— keep enabled via override</span>
+                      <span className="text-xs text-slate-500">— keep enabled via override</span>
                     </label>
                   ))}
                 </div>
@@ -248,7 +248,7 @@ function PackageSection({
             )}
 
             {preview.modulesGained.length === 0 && preview.modulesLost.length === 0 && (
-              <p className="text-sm text-slate-400">No change in module access.</p>
+              <p className="text-sm text-slate-500">No change in module access.</p>
             )}
 
             <div className="flex items-center gap-2">
@@ -309,24 +309,24 @@ function CurriculumSection({
   return (
     <section>
       <h2 className="text-sm font-semibold text-slate-600 mb-3">Curriculum</h2>
-      {err && <p className="text-sm text-rose-600 bg-rose-50 rounded px-3 py-2 mb-3">{err}</p>}
+      {err && <p role="alert" className="text-sm text-rose-600 bg-rose-50 rounded px-3 py-2 mb-3">{err}</p>}
       <div className="bg-white border border-slate-200 rounded-xl p-5 space-y-4">
         {curriculum ? (
           <div className="flex items-center justify-between">
             <div>
               <p className="font-semibold text-slate-800">{curriculum.name}</p>
-              <p className="text-xs text-slate-400 mt-0.5">{curriculum.description || 'No description'}</p>
+              <p className="text-xs text-slate-500 mt-0.5">{curriculum.description || 'No description'}</p>
             </div>
             <button
               onClick={() => assign(null)}
               disabled={busy}
-              className="text-xs text-slate-400 hover:text-rose-600 transition-colors disabled:opacity-40"
+              className="text-xs text-slate-500 hover:text-rose-600 transition-colors disabled:opacity-40"
             >
               Clear
             </button>
           </div>
         ) : (
-          <p className="text-sm text-slate-400">No curriculum tagged.</p>
+          <p className="text-sm text-slate-500">No curriculum tagged.</p>
         )}
         <div className="flex items-center gap-2 border-t border-slate-100 pt-4">
           <select
@@ -411,7 +411,7 @@ function SchoolProfileCard({ school, onUpdated }: { school: School; onUpdated: (
 
   return (
     <div className="bg-white border border-slate-200 rounded-xl p-5 space-y-4">
-      {err && <p className="text-sm text-rose-600 bg-rose-50 rounded px-3 py-2">{err}</p>}
+      {err && <p role="alert" className="text-sm text-rose-600 bg-rose-50 rounded px-3 py-2">{err}</p>}
 
       <div className="flex items-start justify-between gap-4">
         <div>
@@ -421,7 +421,7 @@ function SchoolProfileCard({ school, onUpdated }: { school: School; onUpdated: (
               {school.status}
             </span>
           </div>
-          <p className="text-xs text-slate-400 mt-0.5">/{school.slug} · {school.timezone}</p>
+          <p className="text-xs text-slate-500 mt-0.5">/{school.slug} · {school.timezone}</p>
         </div>
         <button
           onClick={() => setEditing((v) => !v)}
@@ -434,25 +434,25 @@ function SchoolProfileCard({ school, onUpdated }: { school: School; onUpdated: (
       {editing ? (
         <form onSubmit={saveProfile} className="space-y-3">
           <div>
-            <label className="block text-xs font-medium text-slate-600 mb-1">Name</label>
-            <input value={name} onChange={(e) => setName(e.target.value)} required
+            <label htmlFor="schoolid-f1" className="block text-xs font-medium text-slate-600 mb-1">Name</label>
+            <input id="schoolid-f1" value={name} onChange={(e) => setName(e.target.value)} required
               className="w-full border border-slate-200 rounded-lg px-3 py-2 text-sm" />
           </div>
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <label className="block text-xs font-medium text-slate-600 mb-1">Phone</label>
-              <input value={phone} onChange={(e) => setPhone(e.target.value)}
+              <label htmlFor="schoolid-f2" className="block text-xs font-medium text-slate-600 mb-1">Phone</label>
+              <input id="schoolid-f2" value={phone} onChange={(e) => setPhone(e.target.value)}
                 className="w-full border border-slate-200 rounded-lg px-3 py-2 text-sm" />
             </div>
             <div>
-              <label className="block text-xs font-medium text-slate-600 mb-1">Email</label>
-              <input type="email" value={email} onChange={(e) => setEmail(e.target.value)}
+              <label htmlFor="schoolid-f3" className="block text-xs font-medium text-slate-600 mb-1">Email</label>
+              <input id="schoolid-f3" type="email" value={email} onChange={(e) => setEmail(e.target.value)}
                 className="w-full border border-slate-200 rounded-lg px-3 py-2 text-sm" />
             </div>
           </div>
           <div>
-            <label className="block text-xs font-medium text-slate-600 mb-1">Address</label>
-            <input value={address} onChange={(e) => setAddress(e.target.value)}
+            <label htmlFor="schoolid-f4" className="block text-xs font-medium text-slate-600 mb-1">Address</label>
+            <input id="schoolid-f4" value={address} onChange={(e) => setAddress(e.target.value)}
               className="w-full border border-slate-200 rounded-lg px-3 py-2 text-sm" />
           </div>
           <button type="submit" disabled={saving}
@@ -462,9 +462,9 @@ function SchoolProfileCard({ school, onUpdated }: { school: School; onUpdated: (
         </form>
       ) : (
         <div className="grid grid-cols-2 gap-3 text-sm">
-          <p><span className="text-slate-400">Phone</span> <br /> {school.phone ?? '—'}</p>
-          <p><span className="text-slate-400">Email</span> <br /> {school.email ?? '—'}</p>
-          <p className="col-span-2"><span className="text-slate-400">Address</span> <br /> {school.address ?? '—'}</p>
+          <p><span className="text-slate-500">Phone</span> <br /> {school.phone ?? '—'}</p>
+          <p><span className="text-slate-500">Email</span> <br /> {school.email ?? '—'}</p>
+          <p className="col-span-2"><span className="text-slate-500">Address</span> <br /> {school.address ?? '—'}</p>
         </div>
       )}
 
@@ -507,7 +507,7 @@ const INVOICE_STATUS_STYLES: Record<InvoiceStatus, string> = {
   PENDING: 'bg-slate-100 text-slate-500',
   PAID: 'bg-emerald-50 text-emerald-700',
   OVERDUE: 'bg-rose-50 text-rose-700',
-  CANCELLED: 'bg-slate-100 text-slate-400',
+  CANCELLED: 'bg-slate-100 text-slate-500',
 };
 
 function defaultInvoiceDates(billingCycle: 'MONTHLY' | 'ANNUAL') {
@@ -590,14 +590,14 @@ function InvoicesSection({ schoolId, subscription }: { schoolId: string; subscri
   return (
     <section>
       <h2 className="text-sm font-semibold text-slate-600 mb-3">Invoices</h2>
-      {err && <p className="text-sm text-rose-600 bg-rose-50 rounded px-3 py-2 mb-3">{err}</p>}
+      {err && <p role="alert" className="text-sm text-rose-600 bg-rose-50 rounded px-3 py-2 mb-3">{err}</p>}
 
       <div className="bg-white border border-slate-200 rounded-xl p-5 space-y-4">
         {!subscription?.package ? (
-          <p className="text-sm text-slate-400">Assign a package subscription before generating invoices.</p>
+          <p className="text-sm text-slate-500">Assign a package subscription before generating invoices.</p>
         ) : !canManage ? null : !showForm ? (
           <div className="flex items-center justify-between gap-4">
-            <p className="text-sm text-slate-400">Generate an invoice for the current {subscription.package.name} subscription.</p>
+            <p className="text-sm text-slate-500">Generate an invoice for the current {subscription.package.name} subscription.</p>
             <button onClick={openForm} className="px-3 py-1.5 rounded-lg text-xs font-medium border border-slate-200 hover:bg-slate-50 shrink-0">
               Generate invoice
             </button>
@@ -606,21 +606,21 @@ function InvoicesSection({ schoolId, subscription }: { schoolId: string; subscri
           <form onSubmit={createInvoice} className="space-y-3">
             <div className="grid grid-cols-3 gap-3">
               <div>
-                <label className="block text-xs font-medium text-slate-600 mb-1">Period start</label>
-                <input type="date" value={periodStart} onChange={(e) => setPeriodStart(e.target.value)} required className="w-full border border-slate-200 rounded-lg px-3 py-2 text-sm" />
+                <label htmlFor="schoolid-f5" className="block text-xs font-medium text-slate-600 mb-1">Period start</label>
+                <input id="schoolid-f5" type="date" value={periodStart} onChange={(e) => setPeriodStart(e.target.value)} required className="w-full border border-slate-200 rounded-lg px-3 py-2 text-sm" />
               </div>
               <div>
-                <label className="block text-xs font-medium text-slate-600 mb-1">Period end</label>
-                <input type="date" value={periodEnd} onChange={(e) => setPeriodEnd(e.target.value)} required className="w-full border border-slate-200 rounded-lg px-3 py-2 text-sm" />
+                <label htmlFor="schoolid-f6" className="block text-xs font-medium text-slate-600 mb-1">Period end</label>
+                <input id="schoolid-f6" type="date" value={periodEnd} onChange={(e) => setPeriodEnd(e.target.value)} required className="w-full border border-slate-200 rounded-lg px-3 py-2 text-sm" />
               </div>
               <div>
-                <label className="block text-xs font-medium text-slate-600 mb-1">Due date</label>
-                <input type="date" value={dueDate} onChange={(e) => setDueDate(e.target.value)} required className="w-full border border-slate-200 rounded-lg px-3 py-2 text-sm" />
+                <label htmlFor="schoolid-f7" className="block text-xs font-medium text-slate-600 mb-1">Due date</label>
+                <input id="schoolid-f7" type="date" value={dueDate} onChange={(e) => setDueDate(e.target.value)} required className="w-full border border-slate-200 rounded-lg px-3 py-2 text-sm" />
               </div>
             </div>
             <div>
-              <label className="block text-xs font-medium text-slate-600 mb-1">Notes (optional)</label>
-              <input value={notes} onChange={(e) => setNotes(e.target.value)} className="w-full border border-slate-200 rounded-lg px-3 py-2 text-sm" />
+              <label htmlFor="schoolid-f8" className="block text-xs font-medium text-slate-600 mb-1">Notes (optional)</label>
+              <input id="schoolid-f8" value={notes} onChange={(e) => setNotes(e.target.value)} className="w-full border border-slate-200 rounded-lg px-3 py-2 text-sm" />
             </div>
             <div className="flex items-center gap-2">
               <button
@@ -671,7 +671,7 @@ function InvoicesSection({ schoolId, subscription }: { schoolId: string; subscri
                               <button onClick={() => updateStatus(inv.id, 'PAID')} disabled={busy === inv.id} className="text-xs font-medium text-emerald-700 hover:underline disabled:opacity-40">
                                 Mark paid
                               </button>
-                              <button onClick={() => updateStatus(inv.id, 'CANCELLED')} disabled={busy === inv.id} className="text-xs font-medium text-slate-400 hover:text-rose-600 disabled:opacity-40">
+                              <button onClick={() => updateStatus(inv.id, 'CANCELLED')} disabled={busy === inv.id} className="text-xs font-medium text-slate-500 hover:text-rose-600 disabled:opacity-40">
                                 Cancel
                               </button>
                             </div>
@@ -773,15 +773,15 @@ function PrivilegedAccessSection({ school }: { school: School }) {
     <section>
       <h2 className="text-sm font-semibold text-slate-600 mb-3">Privileged access</h2>
       <div className="bg-white border border-slate-200 rounded-xl p-5 space-y-4">
-        {err && <p className="text-sm text-rose-600 bg-rose-50 rounded px-3 py-2">{err}</p>}
+        {err && <p role="alert" className="text-sm text-rose-600 bg-rose-50 rounded px-3 py-2">{err}</p>}
 
         {loading ? (
-          <p className="text-sm text-slate-400">Loading…</p>
+          <p className="text-sm text-slate-500">Loading…</p>
         ) : activeForThisSchool && activeGrant ? (
           <div className="flex items-center justify-between">
             <div>
               <p className="text-sm text-slate-700">Active session — expires in {formatRemaining(activeGrant.expiresAt)}</p>
-              <p className="text-xs text-slate-400 mt-0.5">{activeGrant.reason}</p>
+              <p className="text-xs text-slate-500 mt-0.5">{activeGrant.reason}</p>
             </div>
             <div className="flex items-center gap-2 shrink-0">
               <button
@@ -801,7 +801,7 @@ function PrivilegedAccessSection({ school }: { school: School }) {
           </div>
         ) : !showForm ? (
           <div className="flex items-center justify-between gap-4">
-            <p className="text-sm text-slate-400">Request temporary, scoped, read-only access to this school&apos;s tenant data.</p>
+            <p className="text-sm text-slate-500">Request temporary, scoped, read-only access to this school&apos;s tenant data.</p>
             <button
               onClick={() => setShowForm(true)}
               className="px-3 py-1.5 rounded-lg text-xs font-medium border border-slate-200 hover:bg-slate-50 shrink-0"
@@ -812,8 +812,8 @@ function PrivilegedAccessSection({ school }: { school: School }) {
         ) : (
           <form onSubmit={requestAccess} className="space-y-3">
             <div>
-              <label className="block text-xs font-medium text-slate-600 mb-1">Reason</label>
-              <textarea
+              <label htmlFor="schoolid-f9" className="block text-xs font-medium text-slate-600 mb-1">Reason</label>
+              <textarea id="schoolid-f9"
                 value={reason}
                 onChange={(e) => setReason(e.target.value)}
                 required
@@ -823,8 +823,8 @@ function PrivilegedAccessSection({ school }: { school: School }) {
               />
             </div>
             <div>
-              <label className="block text-xs font-medium text-slate-600 mb-1">Reference (optional)</label>
-              <input
+              <label htmlFor="schoolid-f10" className="block text-xs font-medium text-slate-600 mb-1">Reference (optional)</label>
+              <input id="schoolid-f10"
                 value={reference}
                 onChange={(e) => setReference(e.target.value)}
                 className="w-full border border-slate-200 rounded-lg px-3 py-2 text-sm"
@@ -837,7 +837,7 @@ function PrivilegedAccessSection({ school }: { school: School }) {
                 {(Object.keys(PRIVILEGED_ACCESS_SCOPE_LABELS) as PrivilegedAccessScope[]).map((scope) => {
                   const wired = PRIVILEGED_ACCESS_WIRED_SCOPES.includes(scope);
                   return (
-                    <label key={scope} className={`flex items-center gap-2 text-sm ${wired ? 'text-slate-700' : 'text-slate-400'}`}>
+                    <label key={scope} className={`flex items-center gap-2 text-sm ${wired ? 'text-slate-700' : 'text-slate-500'}`}>
                       <input type="checkbox" checked={scopes.has(scope)} onChange={() => toggleScope(scope)} disabled={!wired} />
                       {PRIVILEGED_ACCESS_SCOPE_LABELS[scope]}
                       {!wired && <span className="text-xs">— coming soon</span>}
@@ -847,8 +847,8 @@ function PrivilegedAccessSection({ school }: { school: School }) {
               </div>
             </div>
             <div>
-              <label className="block text-xs font-medium text-slate-600 mb-1">Duration</label>
-              <select
+              <label htmlFor="schoolid-f11" className="block text-xs font-medium text-slate-600 mb-1">Duration</label>
+              <select id="schoolid-f11"
                 value={durationMinutes}
                 onChange={(e) => setDurationMinutes(Number(e.target.value))}
                 className="border border-slate-200 rounded-lg px-3 py-2 text-sm"
@@ -954,7 +954,7 @@ export default function SchoolDetailPage() {
         )}
       </div>
 
-      {err && <p className="text-sm text-red-600 bg-red-50 rounded-lg px-3 py-2">{err}</p>}
+      {err && <p role="alert" className="text-sm text-red-600 bg-red-50 rounded-lg px-3 py-2">{err}</p>}
       {warnings.length > 0 && (
         <div className="text-sm text-amber-700 bg-amber-50 rounded-lg px-3 py-2 space-y-1">
           {warnings.map((w) => <p key={w} className="flex gap-1.5"><Icon name="alert" className="w-4 h-4 mt-0.5" />{w}</p>)}
@@ -962,7 +962,7 @@ export default function SchoolDetailPage() {
       )}
 
       {loading || !school ? (
-        <p className="text-sm text-slate-400 text-center py-10">Loading…</p>
+        <p className="text-sm text-slate-500 text-center py-10">Loading…</p>
       ) : (
         <>
           <SchoolProfileCard school={school} onUpdated={load} />
@@ -982,7 +982,7 @@ export default function SchoolDetailPage() {
                 <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 mb-3">
                   <StatCard label="Total users" value={overview.users.total} />
                   <StatCard label="Active" value={overview.users.active} accent="text-emerald-600" />
-                  <StatCard label="Inactive" value={overview.users.inactive} accent="text-slate-400" />
+                  <StatCard label="Inactive" value={overview.users.inactive} accent="text-slate-500" />
                   <StatCard label="New this month" value={overview.users.newThisMonth} accent="text-violet-600" />
                 </div>
                 <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
@@ -1006,7 +1006,7 @@ export default function SchoolDetailPage() {
                   <p className="text-3xl font-bold mt-1 text-slate-800">
                     {overview.academic.attendance.presentRate != null ? `${overview.academic.attendance.presentRate}%` : '—'}
                   </p>
-                  <p className="text-xs text-slate-400 mt-1">{overview.academic.attendance.recordCount} records</p>
+                  <p className="text-xs text-slate-500 mt-1">{overview.academic.attendance.recordCount} records</p>
                 </div>
                 {Object.keys(overview.academic.studentsPerGrade).length > 0 && (
                   <div className="bg-white border border-slate-200 rounded-xl overflow-hidden">
@@ -1036,7 +1036,7 @@ export default function SchoolDetailPage() {
 
               <section>
                 <h2 className="text-sm font-semibold text-slate-600 mb-3">Engagement</h2>
-                <p className="text-xs text-slate-400 mb-3">Based on real login activity, not a fabricated score.</p>
+                <p className="text-xs text-slate-500 mb-3">Based on real login activity, not a fabricated score.</p>
                 <div className="grid grid-cols-3 gap-4 mb-3">
                   <StatCard label="Daily active" value={overview.engagement.dau} />
                   <StatCard label="Weekly active" value={overview.engagement.wau} />
@@ -1079,7 +1079,7 @@ export default function SchoolDetailPage() {
 
               return (
                 <div key={category} className="space-y-2 mb-4">
-                  <h3 className="text-xs font-semibold text-slate-400">{category}</h3>
+                  <h3 className="text-xs font-semibold text-slate-500">{category}</h3>
                   <div className="bg-white border border-slate-100 rounded-xl divide-y divide-slate-100">
                     {topLevelMods.map((m) => {
                       const children = childrenByParent.get(m.key);
@@ -1096,13 +1096,13 @@ export default function SchoolDetailPage() {
                                   <span className="text-xs font-medium px-1.5 py-0.5 rounded bg-violet-50 text-violet-600">Coming soon</span>
                                 )}
                               </p>
-                              <p className="text-xs text-slate-400 mt-0.5">{m.description}</p>
+                              <p className="text-xs text-slate-500 mt-0.5">{m.description}</p>
                               {m.dependencies.length > 0 && (
-                                <p className="text-xs text-slate-400 mt-0.5">Requires: {m.dependencies.join(', ')}</p>
+                                <p className="text-xs text-slate-500 mt-0.5">Requires: {m.dependencies.join(', ')}</p>
                               )}
                             </div>
                             <div className="flex items-center gap-3 shrink-0">
-                              <span className="text-xs text-slate-400">{SOURCE_LABELS[m.entitlementSource]}</span>
+                              <span className="text-xs text-slate-500">{SOURCE_LABELS[m.entitlementSource]}</span>
                               <span className={`text-xs font-medium px-2 py-0.5 rounded-full ${m.enabled ? 'bg-emerald-50 text-emerald-700' : 'bg-slate-100 text-slate-500'}`}>
                                 {m.enabled ? 'Enabled' : 'Disabled'}
                               </span>
@@ -1128,10 +1128,10 @@ export default function SchoolDetailPage() {
                                   <div key={c.key} className="flex items-center justify-between pl-9 pr-5 py-2.5">
                                     <div>
                                       <p className="text-sm font-medium text-slate-700">{c.name}</p>
-                                      <p className="text-xs text-slate-400 mt-0.5">{c.description}</p>
+                                      <p className="text-xs text-slate-500 mt-0.5">{c.description}</p>
                                     </div>
                                     <div className="flex items-center gap-3 shrink-0">
-                                      <span className="text-xs text-slate-400">{SOURCE_LABELS[c.entitlementSource]}</span>
+                                      <span className="text-xs text-slate-500">{SOURCE_LABELS[c.entitlementSource]}</span>
                                       <Toggle checked={c.enabled} onChange={() => toggle(c)} disabled={busyKey === c.key} />
                                     </div>
                                   </div>

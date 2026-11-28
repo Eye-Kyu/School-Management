@@ -9,7 +9,7 @@ vi.mock('@/lib/hooks/useModuleAccess', () => ({
   useModuleAccess: () => ({ isModuleEnabled: isModuleEnabledMock }),
 }));
 vi.mock('@/lib/supabase/client', () => ({
-  createClient: () => ({}),
+  createClient: () => ({ rpc: () => Promise.resolve({ data: [], error: null }) }),
 }));
 vi.mock('@/lib/supabase/currentUser', () => ({
   getCurrentUserRow: vi.fn(),
