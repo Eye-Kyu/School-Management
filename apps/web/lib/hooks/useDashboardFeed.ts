@@ -16,10 +16,16 @@ import type { DashboardFeedResponse, FeedAlertItem, FeedConversationItem } from 
 export const DASHBOARD_FEED_QUERY_KEY = ['dashboard-feed'] as const;
 export const DASHBOARD_FEED_UNREAD_COUNT_QUERY_KEY = ['dashboard-feed', 'unread-count'] as const;
 
-export function useDashboardFeed() {
+/**
+ * `initialData` lets a server-rendered page (e.g. /notifications) seed the
+ * shared cache, so its list and the bell read and update the same data
+ * instead of the page keeping a private copy that drifts.
+ */
+export function useDashboardFeed(initialData?: DashboardFeedResponse) {
   return useQuery({
     queryKey: DASHBOARD_FEED_QUERY_KEY,
     queryFn: () => apiFetch<DashboardFeedResponse>('/dashboard-feed'),
+    initialData,
     staleTime: 60_000, // matches the backend's own per-user cache TTL
     refetchOnWindowFocus: true,
   });
@@ -114,4 +120,18 @@ export function useMarkAllFeedRead() {
     },
     onSettled: () => invalidateFeedQueries(qc),
   });
+}
+
+/**
+ * What opening (clicking) a feed item does to its read state: an unread alert
+ * is marked read straight away, so the bell and badges drop as soon as it is
+ * opened, not only via "Mark read". Conversations are marked read by the
+ * thread page itself when it mounts (ThreadClient), and reminders have no
+ * read state: they clear when the task is done.
+ */
+export function useMarkOpened() {
+  const markItemsRead = useMarkFeedItemsRead();
+  return (item: { id: string; source: 'alerts' | 'conversations' | 'reminders'; isRead: boolean }) => {
+    if (item.source === 'alerts' && !item.isRead) markItemsRead.mutate([item.id]);
+  };
 }

@@ -1,13 +1,26 @@
 import type { DashboardFeedResponse } from './types';
 
 /**
- * The bell's number: unread alerts + open conversations + reminders. Mirrors
+ * The bell's number: what can still be read, i.e. unread alerts plus
+ * conversations with unread messages. Mirrors
  * NotificationsAggregationService.getUnreadCount() exactly, so the bell, the
- * avatar menu and the /notifications heading all agree.
+ * avatar menu and the /notifications heading agree. Reminders ("awaiting your
+ * action") are not counted: they clear when the task is done, not when read,
+ * and are badged on the sidebar page they link to instead.
  */
 export function feedUnreadTotal(feed: DashboardFeedResponse | undefined): number {
-  if (!feed) return 0;
-  return feed.alerts.filter((a) => !a.isRead).length + feed.conversations.length + feed.reminders.length;
+  return feedCounts(feed).unread;
+}
+
+/** Unread / read / to-do totals, for headings like "3 unread · 12 read". */
+export function feedCounts(feed: DashboardFeedResponse | undefined): { unread: number; read: number; reminders: number } {
+  if (!feed) return { unread: 0, read: 0, reminders: 0 };
+  const readAlerts = feed.alerts.filter((a) => a.isRead).length;
+  return {
+    unread: feed.alerts.length - readAlerts + feed.conversations.length,
+    read: readAlerts,
+    reminders: feed.reminders.length,
+  };
 }
 
 /** The nav href a feed item belongs under: the longest nav href that is the

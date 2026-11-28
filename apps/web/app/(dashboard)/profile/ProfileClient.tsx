@@ -5,6 +5,12 @@ import { useRouter } from 'next/navigation';
 import { apiFetch } from '@/lib/api';
 import { createClient } from '@/lib/supabase/client';
 import UserAvatar from '@/components/UserAvatar';
+import { Field, inputClass } from '@/components/ui/Field';
+import { ErrorSummary } from '@/components/ui/ErrorSummary';
+import { Button, buttonClass } from '@/components/ui/Button';
+import { useToast } from '@/components/ui/Feedback';
+import type { FieldErrors } from '@/lib/forms/fieldErrors';
+import { normalizePhone, PHONE_HINT } from '@/lib/forms/phone';
 
 const DICEBEAR_PRESETS = [
   'https://api.dicebear.com/9.x/thumbs/svg?seed=Orion&backgroundColor=b6e3f4',
@@ -27,6 +33,27 @@ const NOTIF_TYPES: { key: string; label: string; desc: string; roles: string[]; 
   { key: 'NEW_MESSAGE',      label: 'Messages',           desc: 'When you receive a new message',           roles: ['PARENT', 'TEACHER'] },
 ];
 
+const MIN_PASSWORD = 8;
+const PROFILE_LABELS = { fullName: 'Full name', phone: 'Phone' };
+const PROFILE_IDS = { fullName: 'profile-name', phone: 'profile-phone' };
+const PW_LABELS = { newPassword: 'New password', confirmPassword: 'Confirm new password' };
+const PW_IDS = { newPassword: 'profile-new-password', confirmPassword: 'profile-confirm-password' };
+
+function Switch({ on, onChange, label }: { on: boolean; onChange: () => void; label: string }) {
+  return (
+    <button
+      type="button"
+      role="switch"
+      aria-checked={on}
+      aria-label={label}
+      onClick={onChange}
+      className={`relative inline-flex h-6 w-11 items-center rounded-full shrink-0 transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-900 ${on ? 'bg-slate-900' : 'bg-slate-300'}`}
+    >
+      <span className={`inline-block h-4 w-4 transform rounded-full bg-white transition-transform ${on ? 'translate-x-6' : 'translate-x-1'}`} />
+    </button>
+  );
+}
+
 export default function ProfileClient({
   fullName: initialFullName,
   email,
@@ -43,6 +70,7 @@ export default function ProfileClient({
   notifPrefs: { notification_type: string; email_enabled: boolean; sms_enabled: boolean }[];
 }) {
   const router = useRouter();
+  const toast = useToast();
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   // Avatar state
@@ -51,12 +79,15 @@ export default function ProfileClient({
   const [avatarError, setAvatarError] = useState('');
   const [showPresets, setShowPresets] = useState(false);
 
-  // Profile info form
+  // Profile info form. `savedName` is the name as last saved: the avatar
+  // save has to send a name, and it used to send whatever was typed in the
+  // box, silently saving an edit the user had not saved.
+  const [savedName, setSavedName] = useState(initialFullName);
   const [fullName, setFullName] = useState(initialFullName);
   const [phone, setPhone] = useState(initialPhone);
   const [savingProfile, setSavingProfile] = useState(false);
-  const [profileSuccess, setProfileSuccess] = useState(false);
-  const [profileError, setProfileError] = useState('');
+  const [profileErrors, setProfileErrors] = useState<FieldErrors>({});
+  const [profileError, setProfileError] = useState<string | null>(null);
 
   // Notification preferences
   const [notifPrefs, setNotifPrefs] = useState<Record<string, boolean>>(() => {
@@ -73,14 +104,14 @@ export default function ProfileClient({
     return map;
   });
   const [savingPrefs, setSavingPrefs] = useState(false);
-  const [prefsSuccess, setPrefsSuccess] = useState(false);
+  const [prefsError, setPrefsError] = useState('');
 
   // Password form
   const [newPassword, setNewPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
   const [savingPassword, setSavingPassword] = useState(false);
-  const [passwordSuccess, setPasswordSuccess] = useState(false);
-  const [passwordError, setPasswordError] = useState('');
+  const [pwErrors, setPwErrors] = useState<FieldErrors>({});
+  const [pwError, setPwError] = useState<string | null>(null);
 
   async function saveAvatar(url: string) {
     setAvatarSaving(true);
@@ -88,18 +119,17 @@ export default function ProfileClient({
     try {
       await apiFetch('/users/me', {
         method: 'PATCH',
-        body: JSON.stringify({ fullName: fullName.trim() || 'User', avatarUrl: url }),
+        body: JSON.stringify({ fullName: savedName.trim() || 'User', avatarUrl: url }),
       });
       setAvatarUrl(url);
       setShowPresets(false);
+      toast.success('Profile picture updated');
       router.refresh();
     } catch (err) {
-      const msg = err instanceof Error ? err.message : 'Failed to save avatar';
-      // Guide the user if the column doesn't exist yet
-      const hint = msg.toLowerCase().includes('avatar_url')
-        ? ' — run migration 20260526000010_add_avatar_url.sql in Supabase SQL editor first.'
-        : '';
-      setAvatarError(msg + hint);
+      // Was followed by "run migration … in Supabase SQL editor": not
+      // something a parent or teacher can act on.
+      console.error('avatar save failed', err);
+      setAvatarError('Could not save your picture. Please try again later, or tell your school admin if it keeps happening.');
     } finally {
       setAvatarSaving(false);
     }
@@ -109,12 +139,12 @@ export default function ProfileClient({
     const file = e.target.files?.[0];
     if (!file) return;
     if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type)) {
-      setAvatarError('Only JPG, PNG or WebP images are supported.');
+      setAvatarError('Choose a JPG, PNG or WebP photo.');
       e.target.value = '';
       return;
     }
     if (file.size > 2 * 1024 * 1024) {
-      setAvatarError('Photo must be under 2 MB.');
+      setAvatarError(`That photo is ${(file.size / 1024 / 1024).toFixed(1)} MB. Choose one under 2 MB.`);
       e.target.value = '';
       return;
     }
@@ -126,34 +156,22 @@ export default function ProfileClient({
       const { data: { user } } = await supabase.auth.getUser();
       if (!user) throw new Error('Not authenticated');
 
-      // Determine mime type and extension
-      const mimeToExt: Record<string, string> = {
-        'image/jpeg': 'jpg',
-        'image/png': 'png',
-        'image/webp': 'webp',
-      };
+      const mimeToExt: Record<string, string> = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp' };
       const ext = mimeToExt[file.type] ?? 'jpg';
-      const contentType = file.type || 'image/jpeg';
       // Always overwrite the same slot so old files don't accumulate
       const path = `${user.id}/avatar.${ext}`;
 
       const { error: uploadError } = await supabase.storage
         .from('avatars')
-        .upload(path, file, { upsert: true, contentType });
-
-      if (uploadError) {
-        // Bucket not found means the migration hasn't been run yet
-        if (uploadError.message.includes('Bucket not found') || uploadError.message.includes('bucket')) {
-          throw new Error('Avatar storage is not configured. Please run the avatar migration in Supabase SQL editor first.');
-        }
-        throw uploadError;
-      }
+        .upload(path, file, { upsert: true, contentType: file.type || 'image/jpeg' });
+      if (uploadError) throw uploadError;
 
       const { data: { publicUrl } } = supabase.storage.from('avatars').getPublicUrl(path);
       // Bust cache so the browser fetches the new image
       await saveAvatar(`${publicUrl}?t=${Date.now()}`);
-    } catch (err: any) {
-      setAvatarError(err?.message ?? 'Upload failed.');
+    } catch (err) {
+      console.error('avatar upload failed', err);
+      setAvatarError('Could not upload your photo. Check your connection and try again.');
       setAvatarSaving(false);
     }
     // reset file input so the same file can be re-selected
@@ -162,19 +180,27 @@ export default function ProfileClient({
 
   async function handleProfileSave(e: React.FormEvent) {
     e.preventDefault();
+    setProfileError(null);
+    const name = fullName.trim();
+    const normalized = normalizePhone(phone);
+    const errs: FieldErrors = {};
+    if (name.length < 2) errs.fullName = 'Enter your full name';
+    if (normalized && !/^\+\d{7,15}$/.test(normalized)) errs.phone = `Enter a valid phone number, ${PHONE_HINT}`;
+    setProfileErrors(errs);
+    if (Object.keys(errs).length) return;
+
     setSavingProfile(true);
-    setProfileSuccess(false);
-    setProfileError('');
     try {
       await apiFetch('/users/me', {
         method: 'PATCH',
-        body: JSON.stringify({ fullName: fullName.trim(), phone: phone.trim() || undefined }),
+        body: JSON.stringify({ fullName: name, phone: normalized || undefined }),
       });
-      setProfileSuccess(true);
+      setSavedName(name);
+      setPhone(normalized);
+      toast.success('Your details are saved');
       router.refresh();
-      setTimeout(() => setProfileSuccess(false), 4000);
     } catch (err) {
-      setProfileError(err instanceof Error ? err.message : 'Update failed');
+      setProfileError(err instanceof Error ? err.message : 'Could not save your details. Please try again.');
     } finally {
       setSavingProfile(false);
     }
@@ -182,69 +208,83 @@ export default function ProfileClient({
 
   async function handlePasswordChange(e: React.FormEvent) {
     e.preventDefault();
-    setPasswordError('');
-    setPasswordSuccess(false);
-    if (newPassword.length < 6) {
-      setPasswordError('Password must be at least 6 characters');
-      return;
-    }
-    if (newPassword !== confirmPassword) {
-      setPasswordError('Passwords do not match');
-      return;
-    }
+    setPwError(null);
+    const errs: FieldErrors = {};
+    if (newPassword.length < MIN_PASSWORD) errs.newPassword = `Use at least ${MIN_PASSWORD} characters`;
+    if (!confirmPassword) errs.confirmPassword = 'Type the new password again';
+    else if (newPassword !== confirmPassword) errs.confirmPassword = 'The two passwords don’t match';
+    setPwErrors(errs);
+    if (Object.keys(errs).length) return;
+
     setSavingPassword(true);
     try {
       const supabase = createClient();
       const { error } = await supabase.auth.updateUser({ password: newPassword });
       if (error) throw error;
-      setPasswordSuccess(true);
       setNewPassword('');
       setConfirmPassword('');
-      setTimeout(() => setPasswordSuccess(false), 4000);
-    } catch (err: any) {
-      setPasswordError(err?.message ?? 'Password update failed');
+      toast.success('Password changed');
+    } catch (err) {
+      setPwError(err instanceof Error ? err.message : 'Could not change your password. Please try again.');
     } finally {
       setSavingPassword(false);
     }
   }
 
+  async function savePrefs() {
+    setSavingPrefs(true);
+    setPrefsError('');
+    try {
+      await apiFetch('/users/me/notification-preferences', {
+        method: 'PATCH',
+        body: JSON.stringify({
+          prefs: Object.entries(notifPrefs).map(([type, emailEnabled]) => ({
+            type,
+            emailEnabled,
+            smsEnabled: smsPrefs[type] ?? false,
+          })),
+        }),
+      });
+      toast.success('Notification preferences saved');
+    } catch (err) {
+      // Was `catch { /* ignore */ }`: a failed save looked like a saved one.
+      setPrefsError(err instanceof Error ? err.message : 'Could not save your preferences. Please try again.');
+    } finally {
+      setSavingPrefs(false);
+    }
+  }
+
+  const nameDirty = fullName.trim() !== savedName.trim() || normalizePhone(phone) !== normalizePhone(initialPhone);
+  const visibleTypes = NOTIF_TYPES.filter((t) => t.roles.includes(role.toUpperCase()));
+
   return (
     <div className="space-y-6">
       {/* Avatar section */}
-      <div className="bg-white border border-slate-200 rounded-xl p-6 space-y-4">
-        <h2 className="text-base font-semibold text-slate-800">Profile picture</h2>
+      <section aria-labelledby="avatar-heading" className="bg-white border border-slate-200 rounded-xl p-6 space-y-4">
+        <h2 id="avatar-heading" className="text-base font-semibold text-slate-800">Profile picture</h2>
 
-        <div className="flex items-center gap-4">
-          <UserAvatar name={fullName || 'U'} avatarUrl={avatarUrl} size={72} />
+        <div className="flex flex-wrap items-center gap-4">
+          <UserAvatar name={savedName || 'U'} avatarUrl={avatarUrl} size={72} />
           <div className="space-y-1">
-            <p className="text-sm font-medium text-slate-700">{fullName || 'Your name'}</p>
+            <p className="text-sm font-medium text-slate-800">{savedName || 'Your name'}</p>
             {role && (
-              <span className="text-xs font-medium bg-slate-100 text-slate-500 px-2 py-0.5 rounded">
+              <span className="text-xs font-medium bg-slate-100 text-slate-600 px-2 py-0.5 rounded capitalize">
                 {role.toLowerCase()}
               </span>
             )}
-            <div className="flex gap-2 pt-1">
-              <button
-                type="button"
-                onClick={() => setShowPresets((v) => !v)}
-                disabled={avatarSaving}
-                className="text-xs px-3 py-1.5 rounded-lg border border-slate-200 text-slate-600 hover:bg-slate-50 transition-colors disabled:opacity-50"
-              >
-                {showPresets ? 'Hide presets' : 'Choose preset'}
-              </button>
-              <button
-                type="button"
-                onClick={() => fileInputRef.current?.click()}
-                disabled={avatarSaving}
-                className="text-xs px-3 py-1.5 rounded-lg border border-slate-200 text-slate-600 hover:bg-slate-50 transition-colors disabled:opacity-50"
-              >
-                {avatarSaving ? 'Uploading…' : 'Upload photo'}
-              </button>
+            <div className="flex flex-wrap gap-2 pt-1">
+              <Button variant="secondary" size="sm" aria-expanded={showPresets} onClick={() => setShowPresets((v) => !v)} disabled={avatarSaving}>
+                {showPresets ? 'Hide pictures' : 'Choose a picture'}
+              </Button>
+              <Button variant="secondary" size="sm" onClick={() => fileInputRef.current?.click()} loading={avatarSaving} loadingText="Saving…">
+                Upload a photo
+              </Button>
               <input
                 ref={fileInputRef}
                 type="file"
                 accept="image/jpeg,image/png,image/webp"
                 className="hidden"
+                aria-label="Upload a photo"
                 onChange={handleFileUpload}
               />
             </div>
@@ -252,212 +292,110 @@ export default function ProfileClient({
         </div>
 
         {showPresets && (
-          <div className="space-y-2">
-            <p className="text-xs text-slate-500">Pick a preset avatar:</p>
-            <div className="grid grid-cols-8 gap-2">
-              {DICEBEAR_PRESETS.map((url) => (
-                <button
-                  key={url}
-                  type="button"
-                  onClick={() => saveAvatar(url)}
-                  disabled={avatarSaving}
-                  className={`rounded-full overflow-hidden border-2 transition-all hover:scale-110 ${
-                    avatarUrl === url ? 'border-slate-800' : 'border-transparent'
-                  }`}
-                >
-                  <img src={url} alt="preset" className="w-10 h-10" />
-                </button>
-              ))}
-            </div>
+          <div role="group" aria-label="Pictures to choose from" className="grid grid-cols-4 sm:grid-cols-8 gap-2">
+            {DICEBEAR_PRESETS.map((url, i) => (
+              <button
+                key={url}
+                type="button"
+                onClick={() => saveAvatar(url)}
+                disabled={avatarSaving}
+                aria-pressed={avatarUrl === url}
+                aria-label={`Picture ${i + 1} of ${DICEBEAR_PRESETS.length}`}
+                className={`justify-self-center rounded-full overflow-hidden border-2 transition-transform hover:scale-110 motion-reduce:hover:scale-100 ${
+                  avatarUrl === url ? 'border-slate-800' : 'border-transparent'
+                }`}
+              >
+                <img src={url} alt="" className="w-11 h-11" />
+              </button>
+            ))}
           </div>
         )}
 
-        {avatarError && <p className="text-sm text-rose-600">{avatarError}</p>}
-      </div>
+        {avatarError && <p role="alert" className="text-sm text-rose-700">{avatarError}</p>}
+      </section>
 
       {/* Profile info */}
-      <form onSubmit={handleProfileSave} className="bg-white border border-slate-200 rounded-xl p-6 space-y-4">
-        <div className="flex items-center justify-between mb-1">
-          <h2 className="text-base font-semibold text-slate-800">Personal information</h2>
-        </div>
+      <form onSubmit={handleProfileSave} noValidate aria-labelledby="details-heading" className="bg-white border border-slate-200 rounded-xl p-6 space-y-4">
+        <h2 id="details-heading" className="text-base font-semibold text-slate-800">Personal information</h2>
+        <ErrorSummary errors={profileErrors} labels={PROFILE_LABELS} ids={PROFILE_IDS} message={profileError} />
 
-        <div>
-          <label className="block text-sm font-medium text-slate-700 mb-1">Full name</label>
-          <input
-            value={fullName}
-            onChange={(e) => setFullName(e.target.value)}
-            required
-            maxLength={100}
-            className="w-full border border-slate-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-slate-400"
-          />
-        </div>
+        <Field id={PROFILE_IDS.fullName} label={PROFILE_LABELS.fullName} error={profileErrors.fullName} required>
+          {(p) => <input {...p} value={fullName} onChange={(e) => setFullName(e.target.value)} maxLength={100} autoComplete="name" className={inputClass} />}
+        </Field>
 
-        <div>
-          <label className="block text-sm font-medium text-slate-700 mb-1">Email</label>
-          <input
-            value={email}
-            readOnly
-            className="w-full border border-slate-200 rounded-lg px-3 py-2 text-sm bg-slate-50 text-slate-500 cursor-not-allowed"
-          />
-          <p className="text-xs text-slate-400 mt-1">Email cannot be changed here. Contact your administrator.</p>
-        </div>
+        <Field id="profile-email" label="Email" hint="Ask your school admin if your email needs changing.">
+          {(p) => <input {...p} value={email} readOnly className={`${inputClass} bg-slate-50 text-slate-600`} />}
+        </Field>
 
-        <div>
-          <label className="block text-sm font-medium text-slate-700 mb-1">Phone</label>
-          <input
-            type="tel"
-            value={phone}
-            onChange={(e) => setPhone(e.target.value)}
-            placeholder="+254..."
-            maxLength={20}
-            className="w-full border border-slate-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-slate-400"
-          />
-        </div>
+        <Field id={PROFILE_IDS.phone} label={`${PROFILE_LABELS.phone} (optional)`} hint={PHONE_HINT} error={profileErrors.phone}>
+          {(p) => <input {...p} type="tel" value={phone} onChange={(e) => setPhone(e.target.value)} maxLength={20} autoComplete="tel" className={inputClass} />}
+        </Field>
 
-        {profileError && <p className="text-sm text-rose-600">{profileError}</p>}
-        {profileSuccess && <p className="text-sm text-emerald-600">Profile updated successfully.</p>}
-
-        <button
-          type="submit"
-          disabled={savingProfile}
-          className="px-5 py-2 rounded-lg bg-slate-800 text-white text-sm font-medium hover:bg-slate-700 disabled:opacity-50 transition-colors"
-        >
-          {savingProfile ? 'Saving…' : 'Save changes'}
-        </button>
+        <Button type="submit" loading={savingProfile} loadingText="Saving…">Save changes</Button>
+        {nameDirty && !savingProfile && <span className="ml-3 text-sm text-slate-600">You have unsaved changes.</span>}
       </form>
 
       {/* Password */}
-      <form onSubmit={handlePasswordChange} className="bg-white border border-slate-200 rounded-xl p-6 space-y-4">
-        <h2 className="text-base font-semibold text-slate-800 mb-1">Change password</h2>
+      <form onSubmit={handlePasswordChange} noValidate aria-labelledby="password-heading" className="bg-white border border-slate-200 rounded-xl p-6 space-y-4">
+        <h2 id="password-heading" className="text-base font-semibold text-slate-800">Change password</h2>
+        <ErrorSummary errors={pwErrors} labels={PW_LABELS} ids={PW_IDS} message={pwError} />
+        {/* Lets password managers tie the new password to this account. */}
+        <input type="text" name="username" autoComplete="username" value={email} readOnly hidden />
 
-        <div>
-          <label className="block text-sm font-medium text-slate-700 mb-1">New password</label>
-          <input
-            type="password"
-            value={newPassword}
-            onChange={(e) => setNewPassword(e.target.value)}
-            required
-            minLength={6}
-            className="w-full border border-slate-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-slate-400"
-          />
-        </div>
+        <Field id={PW_IDS.newPassword} label={PW_LABELS.newPassword} hint={`At least ${MIN_PASSWORD} characters.`} error={pwErrors.newPassword} required>
+          {(p) => <input {...p} type="password" autoComplete="new-password" value={newPassword} onChange={(e) => setNewPassword(e.target.value)} className={inputClass} />}
+        </Field>
+        <Field id={PW_IDS.confirmPassword} label={PW_LABELS.confirmPassword} error={pwErrors.confirmPassword} required>
+          {(p) => <input {...p} type="password" autoComplete="new-password" value={confirmPassword} onChange={(e) => setConfirmPassword(e.target.value)} className={inputClass} />}
+        </Field>
 
-        <div>
-          <label className="block text-sm font-medium text-slate-700 mb-1">Confirm new password</label>
-          <input
-            type="password"
-            value={confirmPassword}
-            onChange={(e) => setConfirmPassword(e.target.value)}
-            required
-            className="w-full border border-slate-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-slate-400"
-          />
-        </div>
-
-        {passwordError && <p className="text-sm text-rose-600">{passwordError}</p>}
-        {passwordSuccess && <p className="text-sm text-emerald-600">Password changed. Sign out and back in to confirm.</p>}
-
-        <button
-          type="submit"
-          disabled={savingPassword}
-          className="px-5 py-2 rounded-lg bg-slate-800 text-white text-sm font-medium hover:bg-slate-700 disabled:opacity-50 transition-colors"
-        >
-          {savingPassword ? 'Updating…' : 'Change password'}
-        </button>
+        <Button type="submit" loading={savingPassword} loadingText="Changing…">Change password</Button>
       </form>
 
       {/* Notification preferences */}
-      <div className="bg-white border border-slate-200 rounded-xl p-6 space-y-4">
+      <section aria-labelledby="prefs-heading" className="bg-white border border-slate-200 rounded-xl p-6 space-y-4">
         <div>
-          <h2 className="text-base font-semibold text-slate-800">Notification preferences</h2>
-          <p className="text-sm text-slate-500 mt-0.5">Choose which notifications you receive by email (and, where available, SMS). In-app notifications are always on.</p>
+          <h2 id="prefs-heading" className="text-base font-semibold text-slate-800">Notification preferences</h2>
+          <p className="text-sm text-slate-600 mt-0.5">Choose what you also get by email (and, for absences, SMS). You always see notifications in the app.</p>
         </div>
 
-        <div className="space-y-3">
-          {NOTIF_TYPES.filter((t) => t.roles.includes(role.toUpperCase())).map((t) => (
-            <div key={t.key} className="flex items-center justify-between py-2 border-b border-slate-100 last:border-0">
-              <div>
+        <ul className="divide-y divide-slate-100">
+          {visibleTypes.map((t) => (
+            <li key={t.key} className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 py-3">
+              <div className="min-w-0">
                 <p className="text-sm font-medium text-slate-800">{t.label}</p>
-                <p className="text-xs text-slate-400">{t.desc}</p>
+                <p className="text-sm text-slate-600">{t.desc}</p>
               </div>
               <div className="flex items-center gap-4">
-                <span className="text-xs text-slate-400">In-app</span>
-                <span className="h-4 w-4 rounded-full bg-emerald-500 shrink-0" title="Always on" />
-                <span className="text-xs text-slate-400 ml-1">Email</span>
-                <button
-                  type="button"
-                  role="switch"
-                  aria-checked={notifPrefs[t.key] ?? true}
-                  onClick={() => setNotifPrefs((p) => ({ ...p, [t.key]: !(p[t.key] ?? true) }))}
-                  className={`relative inline-flex h-5 w-9 items-center rounded-full transition-colors shrink-0 ${
-                    (notifPrefs[t.key] ?? true) ? 'bg-slate-900' : 'bg-slate-200'
-                  }`}
-                >
-                  <span className={`inline-block h-3.5 w-3.5 transform rounded-full bg-white transition-transform ${
-                    (notifPrefs[t.key] ?? true) ? 'translate-x-4' : 'translate-x-0.5'
-                  }`} />
-                </button>
+                <label className="flex items-center gap-2 text-sm text-slate-700">
+                  Email
+                  <Switch on={notifPrefs[t.key] ?? true} label={`${t.label} by email`}
+                    onChange={() => setNotifPrefs((p) => ({ ...p, [t.key]: !(p[t.key] ?? true) }))} />
+                </label>
                 {t.sms ? (
-                  <>
-                    <span className="text-xs text-slate-400 ml-1">SMS</span>
-                    <button
-                      type="button"
-                      role="switch"
-                      aria-checked={smsPrefs[t.key] ?? false}
-                      onClick={() => setSmsPrefs((p) => ({ ...p, [t.key]: !(p[t.key] ?? false) }))}
-                      className={`relative inline-flex h-5 w-9 items-center rounded-full transition-colors shrink-0 ${
-                        (smsPrefs[t.key] ?? false) ? 'bg-slate-900' : 'bg-slate-200'
-                      }`}
-                    >
-                      <span className={`inline-block h-3.5 w-3.5 transform rounded-full bg-white transition-transform ${
-                        (smsPrefs[t.key] ?? false) ? 'translate-x-4' : 'translate-x-0.5'
-                      }`} />
-                    </button>
-                  </>
+                  <label className="flex items-center gap-2 text-sm text-slate-700">
+                    SMS
+                    <Switch on={smsPrefs[t.key] ?? false} label={`${t.label} by SMS`}
+                      onChange={() => setSmsPrefs((p) => ({ ...p, [t.key]: !(p[t.key] ?? false) }))} />
+                  </label>
                 ) : (
-                  <span className="text-xs text-slate-500 ml-1" title="SMS coming later for this notification type">SMS soon</span>
+                  <span className="text-xs text-slate-500">SMS not yet available</span>
                 )}
               </div>
-            </div>
+            </li>
           ))}
-        </div>
+        </ul>
 
-        {prefsSuccess && <p className="text-sm text-emerald-600">Preferences saved.</p>}
-        <button
-          type="button"
-          disabled={savingPrefs}
-          onClick={async () => {
-            setSavingPrefs(true); setPrefsSuccess(false);
-            try {
-              await apiFetch('/users/me/notification-preferences', {
-                method: 'PATCH',
-                body: JSON.stringify({
-                  prefs: Object.entries(notifPrefs).map(([type, emailEnabled]) => ({
-                    type,
-                    emailEnabled,
-                    smsEnabled: smsPrefs[type] ?? false,
-                  })),
-                }),
-              });
-              setPrefsSuccess(true);
-            } catch { /* ignore */ } finally { setSavingPrefs(false); }
-          }}
-          className="px-5 py-2 rounded-lg bg-slate-800 text-white text-sm font-medium hover:bg-slate-700 disabled:opacity-50 transition-colors"
-        >
-          {savingPrefs ? 'Saving…' : 'Save preferences'}
-        </button>
-      </div>
+        {prefsError && <p role="alert" className="text-sm text-rose-700">{prefsError}</p>}
+        <Button onClick={savePrefs} loading={savingPrefs} loadingText="Saving…">Save preferences</Button>
+      </section>
 
       {/* Data & privacy */}
-      <div className="bg-white border border-slate-200 rounded-xl p-6 space-y-3">
-        <h2 className="text-base font-semibold text-slate-800">Data &amp; privacy</h2>
-        <p className="text-sm text-slate-500">Download a copy of your data or request account deletion.</p>
-        <div className="flex gap-3 flex-wrap">
-          <a href="/api/export" download
-            className="px-4 py-2 rounded-lg border border-slate-200 text-sm text-slate-700 hover:bg-slate-50 transition-colors">
-            ↓ Download my data (JSON)
-          </a>
-        </div>
-      </div>
+      <section aria-labelledby="privacy-heading" className="bg-white border border-slate-200 rounded-xl p-6 space-y-3">
+        <h2 id="privacy-heading" className="text-base font-semibold text-slate-800">Data &amp; privacy</h2>
+        <p className="text-sm text-slate-600">Download a copy of the information the school holds about you.</p>
+        <a href="/api/export" download className={buttonClass('secondary')}>Download my data (JSON)</a>
+      </section>
     </div>
   );
 }

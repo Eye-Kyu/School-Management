@@ -10,23 +10,17 @@ export default async function NotificationsPage() {
   if (!user) return null;
 
   const feed = await serverApiFetch<DashboardFeedResponse>('/dashboard-feed');
-  const { alerts, conversations, reminders } = feed;
 
   return (
     <div className="space-y-6 max-w-2xl">
       <div className="flex items-center gap-4">
         <BackButton href="/" />
-        <div>
-          <h1 className="text-2xl font-semibold">Notifications</h1>
-          <p className="text-sm text-slate-500 mt-0.5">
-            {alerts.length + conversations.length + reminders.length === 0
-              ? 'Nothing to see here.'
-              : `${alerts.filter((a) => !a.isRead).length + conversations.length + reminders.length} need your attention`}
-          </p>
-        </div>
+        {/* Unread/read counts live in NotificationsView, which re-renders
+            as items are read; a server-rendered count here would go stale. */}
+        <h1 className="text-2xl font-semibold">Notifications</h1>
       </div>
 
-      <NotificationsView alerts={alerts} conversations={conversations} reminders={reminders} />
+      <NotificationsView initialFeed={feed} />
     </div>
   );
 }

@@ -50,11 +50,15 @@ export class NotificationsAggregationService {
   // Bubble count = unread across all three sections — derived from the same
   // buckets getFeed() builds, not a separate query path (the thing that made
   // the old unreadCount() drift from the page's own logic in the first place).
+  // The bell/avatar number: things that can be READ - unread alerts plus
+  // conversations with unread messages (unread-only by construction).
+  // Reminders ("awaiting your action") are left out on purpose: they clear
+  // when the task is done, not when viewed, so counting them meant reading
+  // every alert still left a number on the bell. They are badged on the
+  // sidebar entry they link to instead (web lib/dashboardFeed/navCounts.ts).
   async getUnreadCount(accessToken: string): Promise<number> {
     const feed = await this.getFeed(accessToken);
-    const unreadAlerts = feed.alerts.filter((a) => !a.isRead).length;
-    // Conversations/reminders are unread/outstanding-only by construction.
-    return unreadAlerts + feed.conversations.length + feed.reminders.length;
+    return feed.alerts.filter((a) => !a.isRead).length + feed.conversations.length;
   }
 
   // Handles both plain `notifications` row ids and `pm:`-prefixed

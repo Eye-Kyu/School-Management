@@ -600,6 +600,19 @@ older code still hand-rolls these; don't refactor a page purely to adopt them.
   `new Date().toISOString().slice(0, 10)`: both are UTC, 3 hours off in Kenya.
   If a submit makes two requests, handle the second failing after the first
   succeeded (see `teacher/homework/HomeworkClient.tsx`).
+- **Read / unread** (`lib/hooks/useDashboardFeed.ts`, `lib/dashboardFeed/navCounts.ts`):
+  one TanStack Query entry (`DASHBOARD_FEED_QUERY_KEY`) feeds the bell, the
+  sidebar badges, the dashboard feed, `/notifications` and the Messages list;
+  mutate it with the `useMark*` hooks, never a raw `apiFetch`, so every
+  counter moves together. An item becomes read when it is **opened**
+  (`useMarkOpened`; threads mark themselves read on mount), via "Mark read",
+  or "Mark all as read" — never just because a page was open. The bell /
+  avatar count is unread alerts + unread conversations
+  (`feedUnreadTotal`, mirrored by the API's `getUnreadCount`); reminders
+  ("awaiting your action") are not counted there because they clear when the
+  task is done, and are badged on their sidebar page instead.
+- `components/documents/DocumentUploadForm.tsx` is the one upload form
+  (library, admin, attachments); `FileBadge` replaces emoji file icons.
 - Rules the kit encodes: controls use `rounded-lg`; icon-only buttons need
   an `aria-label`; text no lighter than `slate-500` on white (`slate-300`
   fails contrast); page titles are `text-2xl` via `PageHeader`.

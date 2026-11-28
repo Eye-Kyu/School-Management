@@ -188,6 +188,9 @@ describe('NotificationsAggregationService', () => {
       { id: 'absence:ar-1', title: 'Absence request: Amani W.', subtitle: '2026-12-01', dueDate: '2026-12-01', href: '/admin/absence-requests', badge: 'Awaiting your action' },
       { id: 'absence:ar-2', title: 'Absence request: Baraka O.', subtitle: '2026-12-03 to 2026-12-05', dueDate: '2026-12-03', href: '/admin/absence-requests', badge: 'Awaiting your action' },
     ]);
+    // Reminders clear when actioned, not when read, so they stay off the
+    // bell: with nothing unread, the unread count is 0 despite 2 reminders.
+    expect(await svc.getUnreadCount('token')).toBe(0);
   });
 
   it('TEACHER reminders: a subject teacher (not a Class Teacher) never queries absence requests, since they cannot review them', async () => {
@@ -203,7 +206,7 @@ describe('NotificationsAggregationService', () => {
     expect(fromCalls).not.toContain('absence_requests');
   });
 
-  it('getUnreadCount sums unread alerts, conversations, and reminders from the same buckets getFeed() builds', async () => {
+  it('getUnreadCount counts unread alerts and unread conversations (not reminders) from the same buckets getFeed() builds', async () => {
     // Distinct user id from the test above — the feed cache is a
     // module-level singleton shared across this whole test file, and reusing
     // an id would return that test's stale cached (empty) feed instead of

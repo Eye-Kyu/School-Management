@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { feedUnreadTotal, navBadgeCounts } from '../dashboardFeed/navCounts';
+import { feedCounts, feedUnreadTotal, navBadgeCounts } from '../dashboardFeed/navCounts';
 import type { DashboardFeedResponse } from '../dashboardFeed/types';
 
 const reminder = (id: string, href: string) => ({ id, title: id, subtitle: '', dueDate: '', href });
@@ -47,8 +47,14 @@ describe('navBadgeCounts', () => {
 });
 
 describe('feedUnreadTotal', () => {
-  it('matches the API formula: unread alerts + conversations + reminders', () => {
-    expect(feedUnreadTotal(feed)).toBe(1 + 2 + 5);
+  it('matches the API formula: unread alerts + unread conversations, not reminders', () => {
+    expect(feedUnreadTotal(feed)).toBe(1 + 2);
     expect(feedUnreadTotal(undefined)).toBe(0);
+  });
+
+  it('drops as items are read', () => {
+    const readAll = { ...feed, alerts: feed.alerts.map((a) => ({ ...a, isRead: true })), conversations: [] };
+    expect(feedUnreadTotal(readAll)).toBe(0);
+    expect(feedCounts(readAll)).toEqual({ unread: 0, read: feed.alerts.length, reminders: feed.reminders.length });
   });
 });
