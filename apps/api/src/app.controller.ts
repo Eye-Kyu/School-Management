@@ -6,11 +6,13 @@
 // Deliberately minimal and public-safe: reuses SystemHealthService's own
 // cheap DB-ping technique, not its full overview (auth/payment counts are
 // business-sensitive and belong behind the authenticated SuperAdmin
-// endpoint only). One tier, one honest answer — no /health/deep variant.
+// endpoint only). /health/live is a separate no-DB liveness probe.
 // =============================================================================
 
 import { Controller, Get, ServiceUnavailableException } from '@nestjs/common';
+import { Throttle } from '@nestjs/throttler';
 import { SupabaseService } from './supabase/supabase.service';
+import { LIMITS } from './common/throttle/limits';
 
 const NOTIFICATIONS_STALE_AFTER_MS = 5 * 60 * 1000; // matches SystemHealthService's own threshold
 
@@ -18,6 +20,18 @@ const NOTIFICATIONS_STALE_AFTER_MS = 5 * 60 * 1000; // matches SystemHealthServi
 export class AppController {
   constructor(private readonly supabase: SupabaseService) {}
 
+  /**
+   * Liveness only: the process is up and serving. No DB call, so an uptime
+   * monitor polling every 30s costs nothing and can't be used to load the DB.
+   */
+  @Throttle(LIMITS.health)
+  @Get('health/live')
+  live() {
+    return { status: 'ok', timestamp: new Date().toISOString() };
+  }
+
+  /** Readiness: DB reachable + notification dispatcher not stale. */
+  @Throttle(LIMITS.health)
   @Get('health')
   async health() {
     const dbOk = await this.pingDatabase();

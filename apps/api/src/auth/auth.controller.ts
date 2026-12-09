@@ -1,4 +1,6 @@
 import { Controller, Get, Post, Body, Req, UseGuards } from '@nestjs/common';
+import { Throttle } from '@nestjs/throttler';
+import { LIMITS } from '../common/throttle/limits';
 import { randomUUID } from 'crypto';
 import { AuthGuard } from './auth.guard';
 import { AccessToken, CurrentUser } from '../common/decorators/current-user.decorator';
@@ -92,6 +94,7 @@ export class AuthController {
   // request can no longer plant a login failure on a real user's or school's
   // audit trail; it only feeds the platform-wide count in system-health.
   // The email must look like one, and each IP is capped per minute.
+  @Throttle(LIMITS.publicLow)
   @Post('failed-login')
   async logFailedLogin(@Body() body: { email?: unknown }, @Req() req: { ip?: string }) {
     const email = typeof body?.email === 'string' ? body.email.trim().toLowerCase() : '';

@@ -2,6 +2,8 @@ import {
   Controller, Post, Get, Delete, Param, Body, Headers, RawBodyRequest,
   UseGuards, Req, Res, Query, ForbiddenException, HttpCode,
 } from '@nestjs/common';
+import { SkipThrottle, Throttle } from '@nestjs/throttler';
+import { LIMITS } from '../common/throttle/limits';
 import { ApiTags, ApiBearerAuth, ApiOperation } from '@nestjs/swagger';
 import { AuthGuard } from '../auth/auth.guard';
 import { AccessToken } from '../common/decorators/current-user.decorator';
@@ -45,6 +47,7 @@ export class PaymentsController {
   }
 
   @ApiOperation({ summary: 'Paystack webhook endpoint (no auth — signature verified internally)' })
+  @SkipThrottle()
   @Post('webhook/paystack')
   async paystackWebhook(
     @Headers('x-paystack-signature') signature: string,
@@ -62,6 +65,7 @@ export class PaymentsController {
 
   @ApiOperation({ summary: 'Daraja C2B validation callback (no auth — IP-allowlisted, sandbox is permissive)' })
   @HttpCode(200)
+  @SkipThrottle()
   @Post('webhook/mpesa/paybill/validate')
   async mpesaValidate(@Body() body: DarajaC2BPayload, @Req() req: Request) {
     if (!this.daraja.isRequestFromSafaricom(req.ip ?? '')) {
@@ -72,6 +76,7 @@ export class PaymentsController {
 
   @ApiOperation({ summary: 'Daraja C2B confirmation callback (no auth — IP-allowlisted, sandbox is permissive)' })
   @HttpCode(200)
+  @SkipThrottle()
   @Post('webhook/mpesa/paybill/confirm')
   async mpesaConfirm(@Body() body: DarajaC2BPayload, @Req() req: Request) {
     if (!this.daraja.isRequestFromSafaricom(req.ip ?? '')) {
@@ -83,6 +88,7 @@ export class PaymentsController {
   // ── PDF receipts ──────────────────────────────────────────────────────
 
   @ApiOperation({ summary: 'Download a payment receipt as PDF — authenticated session or a signed short-lived link token' })
+  @Throttle(LIMITS.receipt)
   @Get('receipts/:paymentId')
   async getReceipt(
     @Param('paymentId') paymentId: string,

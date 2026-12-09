@@ -10,6 +10,9 @@ if (!('WebSocket' in globalThis)) {
 
 import * as Sentry from '@sentry/node';
 import { NestFactory } from '@nestjs/core';
+import type { NestExpressApplication } from '@nestjs/platform-express';
+import helmet from 'helmet';
+import compression from 'compression';
 import { Logger, ValidationPipe } from '@nestjs/common';
 import { SwaggerModule, DocumentBuilder } from '@nestjs/swagger';
 import { AppModule } from './app.module';
@@ -20,7 +23,21 @@ async function bootstrap() {
     Sentry.init({ dsn: process.env.SENTRY_DSN, tracesSampleRate: 0 });
   }
   const logger = new Logger('Bootstrap');
-  const app = await NestFactory.create(AppModule, { bufferLogs: true, rawBody: true });
+  const app = await NestFactory.create<NestExpressApplication>(AppModule, { bufferLogs: true, rawBody: true });
+
+  // ---------- Security headers, compression, body limits ----------
+  // The API serves JSON only (plus receipt PDFs), so helmet's defaults are
+  // safe; CSP is irrelevant for JSON but harmless. Swagger UI needs inline
+  // scripts, so CSP is relaxed only when Swagger is enabled.
+  const swaggerEnabled = process.env.SWAGGER_ENABLED === 'true' || process.env.NODE_ENV !== 'production';
+  app.use(helmet({ contentSecurityPolicy: swaggerEnabled ? false : undefined, crossOriginResourcePolicy: { policy: 'cross-origin' } }));
+  app.use(compression());
+  // Explicit limits (Express's implicit default is 100kb). 2mb fits CSV
+  // imports of ~2,000 rows and base64 quiz-source text; documents go through
+  // multer (multipart), which has its own 25 MB cap, not these parsers.
+  // useBodyParser keeps rawBody intact for the Paystack/Meta signatures.
+  app.useBodyParser('json', { limit: '2mb' });
+  app.useBodyParser('urlencoded', { limit: '2mb', extended: true });
 
   // Render (and most PaaS hosts) sit behind a reverse proxy — without this,
   // req.ip always resolves to the proxy's own address, not the real client's,
@@ -73,14 +90,18 @@ async function bootstrap() {
   app.useGlobalPipes(new ValidationPipe({ transform: true, whitelist: true }));
 
   // ---------- OpenAPI / Swagger ----------
-  const swaggerConfig = new DocumentBuilder()
-    .setTitle('School Manager API')
-    .setDescription('REST API for the School Manager platform')
-    .setVersion('1.0')
-    .addBearerAuth()
-    .build();
-  const document = SwaggerModule.createDocument(app, swaggerConfig);
-  SwaggerModule.setup('api/docs', app, document);
+  // Off in production unless SWAGGER_ENABLED=true: a public map of every
+  // route is free reconnaissance for an attacker.
+  if (swaggerEnabled) {
+    const swaggerConfig = new DocumentBuilder()
+      .setTitle('SKULI API')
+      .setDescription('REST API for the SKULI school platform')
+      .setVersion('1.0')
+      .addBearerAuth()
+      .build();
+    const document = SwaggerModule.createDocument(app, swaggerConfig);
+    SwaggerModule.setup('api/docs', app, document);
+  }
 
   const port = Number(process.env.PORT) || Number(process.env.API_PORT) || 4000;
   await app.listen(port);
