@@ -60,7 +60,7 @@ describe('Login', () => {
     fireEvent.click(screen.getByRole('tab', { name: 'Phone (SMS code)' }));
     fireEvent.change(screen.getByLabelText('Phone number'), { target: { value: '0712 345 678' } });
     fireEvent.click(screen.getByRole('button', { name: 'Send code' }));
-    await waitFor(() => expect(signInWithOtp).toHaveBeenCalledWith({ phone: '+254712345678' }));
+    await waitFor(() => expect(signInWithOtp).toHaveBeenCalledWith({ phone: '+254712345678', options: { shouldCreateUser: false } }));
     expect(await screen.findByLabelText('6-digit code')).toHaveFocus();
   });
 });
