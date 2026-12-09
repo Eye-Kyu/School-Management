@@ -1,4 +1,6 @@
 import { Controller, Get, Patch, Post, Param, Query, Body, UseGuards } from '@nestjs/common';
+import { Throttle } from '@nestjs/throttler';
+import { LIMITS } from '../common/throttle/limits';
 import { ApiTags, ApiOperation, ApiBearerAuth } from '@nestjs/swagger';
 import { NotificationsService } from './notifications.service';
 import { AuthGuard } from '../auth/auth.guard';
@@ -51,6 +53,7 @@ export class NotificationsController {
   }
 
   // Public — no AuthGuard; signature is verified inside the service
+  @Throttle(LIMITS.publicLow)
   @Get('unsubscribe')
   unsubscribe(@Query('token') token: string) {
     return this.svc.handleUnsubscribe(token);

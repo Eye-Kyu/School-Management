@@ -23,9 +23,10 @@ const DICEBEAR_PRESETS = [
   'https://api.dicebear.com/9.x/thumbs/svg?seed=Atlas&backgroundColor=ffd5dc',
 ];
 
-// `sms: true` marks the only notification type SMS applies to so far — a
-// deliberately narrow, code-level allowlist (not just "whatever the DB
-// preference says"), matching NotificationsService's own SMS_ELIGIBLE_TYPES.
+// `sms: true` marks the only notification type SMS and WhatsApp apply to so
+// far — a deliberately narrow, code-level allowlist (not just "whatever the
+// DB preference says"), matching NotificationsService's own
+// SMS_ELIGIBLE_TYPES / WHATSAPP_ELIGIBLE_TYPES.
 const NOTIF_TYPES: { key: string; label: string; desc: string; roles: string[]; sms?: boolean }[] = [
   { key: 'ABSENT_STUDENT',   label: 'Student absence',    desc: 'When your child is marked absent',         roles: ['PARENT'], sms: true },
   { key: 'NEW_ANNOUNCEMENT', label: 'Announcements',      desc: 'When the school posts an announcement',    roles: ['PARENT', 'TEACHER', 'STUDENT', 'ADMIN'] },
@@ -67,7 +68,7 @@ export default function ProfileClient({
   phone: string;
   role: string;
   avatarUrl: string | null;
-  notifPrefs: { notification_type: string; email_enabled: boolean; sms_enabled: boolean }[];
+  notifPrefs: { notification_type: string; email_enabled: boolean; sms_enabled: boolean; whatsapp_enabled: boolean }[];
 }) {
   const router = useRouter();
   const toast = useToast();
@@ -101,6 +102,13 @@ export default function ProfileClient({
     const map: Record<string, boolean> = {};
     for (const t of NOTIF_TYPES) map[t.key] = false;
     for (const p of initialNotifPrefs) map[p.notification_type] = p.sms_enabled;
+    return map;
+  });
+  // WhatsApp is opt-in too: Meta requires the recipient's consent, and this toggle is it.
+  const [waPrefs, setWaPrefs] = useState<Record<string, boolean>>(() => {
+    const map: Record<string, boolean> = {};
+    for (const t of NOTIF_TYPES) map[t.key] = false;
+    for (const p of initialNotifPrefs) map[p.notification_type] = p.whatsapp_enabled ?? false;
     return map;
   });
   const [savingPrefs, setSavingPrefs] = useState(false);
@@ -242,6 +250,7 @@ export default function ProfileClient({
             type,
             emailEnabled,
             smsEnabled: smsPrefs[type] ?? false,
+            whatsappEnabled: waPrefs[type] ?? false,
           })),
         }),
       });
@@ -356,7 +365,7 @@ export default function ProfileClient({
       <section aria-labelledby="prefs-heading" className="bg-white border border-slate-200 rounded-xl p-6 space-y-4">
         <div>
           <h2 id="prefs-heading" className="text-base font-semibold text-slate-800">Notification preferences</h2>
-          <p className="text-sm text-slate-600 mt-0.5">Choose what you also get by email (and, for absences, SMS). You always see notifications in the app.</p>
+          <p className="text-sm text-slate-600 mt-0.5">Choose what you also get by email (and, for absences, SMS or WhatsApp). You always see notifications in the app.</p>
         </div>
 
         <ul className="divide-y divide-slate-100">
@@ -373,13 +382,20 @@ export default function ProfileClient({
                     onChange={() => setNotifPrefs((p) => ({ ...p, [t.key]: !(p[t.key] ?? true) }))} />
                 </label>
                 {t.sms ? (
-                  <label className="flex items-center gap-2 text-sm text-slate-700">
-                    SMS
-                    <Switch on={smsPrefs[t.key] ?? false} label={`${t.label} by SMS`}
-                      onChange={() => setSmsPrefs((p) => ({ ...p, [t.key]: !(p[t.key] ?? false) }))} />
-                  </label>
+                  <>
+                    <label className="flex items-center gap-2 text-sm text-slate-700">
+                      SMS
+                      <Switch on={smsPrefs[t.key] ?? false} label={`${t.label} by SMS`}
+                        onChange={() => setSmsPrefs((p) => ({ ...p, [t.key]: !(p[t.key] ?? false) }))} />
+                    </label>
+                    <label className="flex items-center gap-2 text-sm text-slate-700">
+                      WhatsApp
+                      <Switch on={waPrefs[t.key] ?? false} label={`${t.label} by WhatsApp`}
+                        onChange={() => setWaPrefs((p) => ({ ...p, [t.key]: !(p[t.key] ?? false) }))} />
+                    </label>
+                  </>
                 ) : (
-                  <span className="text-xs text-slate-500">SMS not yet available</span>
+                  <span className="text-xs text-slate-500">Email only</span>
                 )}
               </div>
             </li>
