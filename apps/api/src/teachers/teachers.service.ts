@@ -1,11 +1,16 @@
 import { Injectable, ForbiddenException, NotFoundException, BadRequestException } from '@nestjs/common';
 import { randomUUID } from 'crypto';
 import { SupabaseService } from '../supabase/supabase.service';
+import { InvitesService } from '../invites/invites.service';
+import { strongRandomPassword } from '../common/random-password';
 import type { CreateTeacherInput, UpdateTeacherInput } from '@school-manager/types';
 
 @Injectable()
 export class TeachersService {
-  constructor(private readonly supabase: SupabaseService) {}
+  constructor(
+    private readonly supabase: SupabaseService,
+    private readonly invites: InvitesService,
+  ) {}
 
   async list(accessToken: string) {
     const client = this.supabase.forUser(accessToken);
@@ -33,12 +38,14 @@ export class TeachersService {
     }
 
     // 1. Create the Supabase auth user (admin client bypasses RLS)
-    const tempPassword = Math.random().toString(36).slice(-10) + 'Aa1!';
+    // Never shown to anyone: the teacher sets their own via the invite link.
+    const password = strongRandomPassword();
     const { data: authData, error: authError } = await this.supabase.admin.auth.admin.createUser({
       email: input.email,
       phone: input.phone,
-      password: tempPassword,
+      password,
       email_confirm: true,
+      phone_confirm: !!input.phone,
       user_metadata: {
         school_id: school.id,
         role: 'TEACHER',
@@ -98,7 +105,9 @@ export class TeachersService {
       staffNo: input.staffNo,
     });
 
-    return { ...teacher, temporaryPassword: tempPassword };
+    const caller = await this.supabase.currentUserRow(accessToken, 'id');
+    const invite = await this.invites.tryCreateAndSend(actualUserId, (caller?.id as string | undefined) ?? null);
+    return { ...teacher, userId: actualUserId, invite };
   }
 
   async update(accessToken: string, teacherId: string, input: UpdateTeacherInput) {

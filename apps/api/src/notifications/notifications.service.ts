@@ -251,8 +251,8 @@ export class NotificationsService {
       };
     }
 
-    const senderEmail = this.config.get<string>('BREVO_SENDER_EMAIL') ?? 'noreply@schoolmanager.app';
-    const senderName = this.config.get<string>('BREVO_SENDER_NAME') ?? 'School Manager';
+    const senderEmail = this.config.get<string>('BREVO_SENDER_EMAIL') ?? 'noreply@skuli.app';
+    const senderName = this.config.get<string>('BREVO_SENDER_NAME') ?? 'SKULI';
 
     for (const row of pendingRows) {
       const user = userMap[row.recipient_id];
@@ -555,8 +555,8 @@ export class NotificationsService {
     const studentName = (studentRow.user as unknown as { full_name: string }[])?.[0]?.full_name ?? 'your child';
     const schoolId = caller.school_id;
 
-    const senderEmail = this.config.get<string>('BREVO_SENDER_EMAIL') ?? 'noreply@schoolmanager.app';
-    const senderName = this.config.get<string>('BREVO_SENDER_NAME') ?? 'School Manager';
+    const senderEmail = this.config.get<string>('BREVO_SENDER_EMAIL') ?? 'noreply@skuli.app';
+    const senderName = this.config.get<string>('BREVO_SENDER_NAME') ?? 'SKULI';
 
     let sent = 0;
     for (const g of guardians ?? []) {
@@ -622,6 +622,17 @@ export class NotificationsService {
     return Buffer.from(JSON.stringify({ uid: userId, type: notifType, sig })).toString('base64url');
   }
 
+  /**
+   * One-off email outside the notification queue (invites). Returns false
+   * when Brevo isn't configured or the send fails; callers fall back to
+   * showing the admin a copyable link.
+   */
+  async sendTransactionalEmail(to: string, subject: string, text: string): Promise<boolean> {
+    const senderEmail = this.config.get<string>('BREVO_SENDER_EMAIL') ?? 'noreply@skuli.app';
+    const senderName = this.config.get<string>('BREVO_SENDER_NAME') ?? 'SKULI';
+    return this.sendEmail(senderEmail, senderName, to, subject, text);
+  }
+
   private async sendEmail(
     senderEmail: string,
     senderName: string,
@@ -631,7 +642,7 @@ export class NotificationsService {
     unsubscribeToken?: string,
   ): Promise<boolean> {
     if (!this.brevo) return false;
-    const appUrl = this.config.get<string>('NEXT_PUBLIC_APP_URL') ?? 'https://schoolmanager.app';
+    const appUrl = (this.config.get<string>('NEXT_PUBLIC_APP_URL') ?? 'http://localhost:3000').replace(/\/+$/, '');
     const unsubscribeLink = unsubscribeToken
       ? `\n\n---\nTo stop receiving these emails: ${appUrl}/api/notifications/unsubscribe?token=${unsubscribeToken}`
       : '';

@@ -42,6 +42,7 @@ import { PlatformUsersModule } from './platform-users/platform-users.module';
 import { PlatformMessagesModule } from './platform-messages/platform-messages.module';
 import { PrefectsModule } from './prefects/prefects.module';
 import { AbsenceRequestsModule } from './absence-requests/absence-requests.module';
+import { InvitesModule } from './invites/invites.module';
 
 @Module({
   imports: [
@@ -100,6 +101,7 @@ import { AbsenceRequestsModule } from './absence-requests/absence-requests.modul
     PlatformMessagesModule,
     PrefectsModule,
     AbsenceRequestsModule,
+    InvitesModule,
   ],
   controllers: [AppController],
   providers: [

@@ -20,7 +20,7 @@ export class SystemHealthService {
    */
   getConfiguration() {
     return {
-      notificationSenderEmail: this.config.get<string>('BREVO_SENDER_EMAIL') ?? 'noreply@schoolmanager.app',
+      notificationSenderEmail: this.config.get<string>('BREVO_SENDER_EMAIL') ?? 'noreply@skuli.app',
       notificationSenderName: this.config.get<string>('BREVO_SENDER_NAME') ?? 'School Manager',
       appUrl: this.config.get<string>('NEXT_PUBLIC_APP_URL') ?? 'http://localhost:3000',
       webhookSecretConfigured: !!this.config.get<string>('NOTIFICATION_HMAC_SECRET'),

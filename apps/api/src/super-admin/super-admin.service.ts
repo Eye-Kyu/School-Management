@@ -1,6 +1,8 @@
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import { randomUUID } from 'crypto';
 import { SupabaseService } from '../supabase/supabase.service';
+import { InvitesService } from '../invites/invites.service';
+import { strongRandomPassword } from '../common/random-password';
 import type {
   CreateSchoolInput,
   UpdateSchoolInput,
@@ -37,7 +39,10 @@ type SchoolModuleRow = {
 
 @Injectable()
 export class SuperAdminService {
-  constructor(private readonly supabase: SupabaseService) {}
+  constructor(
+    private readonly supabase: SupabaseService,
+    private readonly invites: InvitesService,
+  ) {}
 
   async listSchools() {
     const { data, error } = await this.supabase.admin
@@ -579,12 +584,12 @@ export class SuperAdminService {
       }
       await this.seedDefaultPrefectPowers(schoolId);
 
-      const tempPassword = Math.random().toString(36).slice(-10) + 'Aa1!';
       const { data: authData, error: authError } = await this.supabase.admin.auth.admin.createUser({
         email: input.admin.email,
         phone: input.admin.phone,
-        password: tempPassword,
+        password: strongRandomPassword(),
         email_confirm: true,
+        phone_confirm: !!input.admin.phone,
         user_metadata: { school_id: schoolId, role: 'ADMIN', full_name: input.admin.fullName },
         // SA-10: the signup trigger reads role/school_id from app_metadata (service-role-only).
         app_metadata: { school_id: schoolId, role: 'ADMIN' },
@@ -645,7 +650,8 @@ export class SuperAdminService {
         .eq('id', schoolId)
         .single();
 
-      return { school, admin: { ...adminRow, temporaryPassword: tempPassword } };
+      const invite = adminRow?.id ? await this.invites.tryCreateAndSend(adminRow.id as string, caller?.id ?? null) : null;
+      return { school, admin: { ...adminRow, invite } };
     } catch (err) {
       if (authUserId) await this.supabase.admin.auth.admin.deleteUser(authUserId).catch(() => {});
       if (schoolId) {

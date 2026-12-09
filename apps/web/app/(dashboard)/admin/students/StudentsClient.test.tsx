@@ -37,8 +37,8 @@ describe('StudentsClient enrol form', () => {
 
   it('posts trimmed values with a normalised phone and drops blank optionals', async () => {
     apiFetch.mockResolvedValue({
-      id: 's1', admission_no: 'ADM010', user: { full_name: 'John Kamau', email: null, phone: null }, class: null,
-      temporaryPassword: 'tmp',
+      id: 's1', admission_no: 'ADM010', user_id: 'u1',
+      invite: { kind: 'SET_PASSWORD', link: 'http://x/welcome?token=t', deliveredTo: [], delivered: false, waitingForGuardian: true },
     });
     setup();
     fireEvent.change(screen.getByLabelText(/Full name/), { target: { value: '  John Kamau ' } });
@@ -52,5 +52,8 @@ describe('StudentsClient enrol form', () => {
     expect(JSON.parse(apiFetch.mock.calls[0]![1].body)).toEqual({
       fullName: 'John Kamau', admissionNo: 'ADM010', phone: '+254712345678', classId: classes[0]!.id,
     });
+    // No password on screen: the set-up link waits for a guardian.
+    expect(await screen.findByText(/goes to their parent or guardian automatically/)).toBeInTheDocument();
+    expect(screen.getByText('http://x/welcome?token=t')).toBeInTheDocument();
   });
 });

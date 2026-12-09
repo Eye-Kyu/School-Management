@@ -898,8 +898,22 @@ describe('Cross-tenant isolation (e2e)', () => {
       .expect(201);
 
     expect(res.body.school.status).toBe('ACTIVE');
-    expect(res.body.admin.temporaryPassword).toEqual(expect.any(String));
+    // No temp password any more: the admin gets an invite link instead.
+    expect(res.body.admin.temporaryPassword).toBeUndefined();
+    expect(res.body.admin.invite.kind).toBe('SET_PASSWORD');
     onboardedSchoolId = res.body.school.id;
+
+    const inviteToken = new URL(res.body.admin.invite.link).searchParams.get('token')!;
+    const preview = await request(app.getHttpServer())
+      .post('/invites/preview').send({ token: inviteToken }).expect(200);
+    expect(preview.body.fullName).toBe('Onboarded Admin');
+    const chosenPassword = `Chosen-${suffix}-pw`;
+    const accepted = await request(app.getHttpServer())
+      .post('/invites/accept').send({ token: inviteToken, password: chosenPassword }).expect(200);
+    expect(accepted.body.loginEmail).toBe(adminEmail);
+    // One-time: the same link can't be used again.
+    await request(app.getHttpServer())
+      .post('/invites/accept').send({ token: inviteToken, password: chosenPassword }).expect(404);
 
     const { data: authUser } = await admin.from('users').select('auth_id').eq('email', adminEmail).single();
     onboardedAdminAuthId = authUser?.auth_id;
@@ -911,7 +925,7 @@ describe('Cross-tenant isolation (e2e)', () => {
     });
     const { data: session, error: signInErr } = await anon.auth.signInWithPassword({
       email: adminEmail,
-      password: res.body.admin.temporaryPassword,
+      password: chosenPassword,
     });
     expect(signInErr).toBeNull();
 
@@ -931,6 +945,69 @@ describe('Cross-tenant isolation (e2e)', () => {
     expect(quizModule?.enabled).toBe(false);
   });
 
+
+  it('A guardian sets up a student account through the invite link, and the student can sign in', async () => {
+    const admNo = `INV${suffix}`;
+    const studentRes = await request(app.getHttpServer())
+      .post('/students')
+      .set('Authorization', `Bearer ${tokenA}`)
+      .send({ fullName: 'Invite Student', admissionNo: admNo, phone: '+254700000001', classId: classAId })
+      .expect(201);
+    // No guardian yet: the link waits, and no password is ever returned.
+    expect(studentRes.body.temporaryPassword).toBeUndefined();
+    expect(studentRes.body.invite.waitingForGuardian).toBe(true);
+    const studentUserId = studentRes.body.user_id as string;
+
+    const parentEmail = `invite-parent-${suffix}@test-isolation.internal`;
+    const parentRes = await request(app.getHttpServer())
+      .post('/guardians')
+      .set('Authorization', `Bearer ${tokenA}`)
+      .send({ fullName: 'Invite Parent', email: parentEmail, childAdmissionNos: [admNo], relationship: 'MOTHER' })
+      .expect(201);
+    expect(parentRes.body.invite.kind).toBe('SET_PASSWORD');
+
+    const { data: created } = await admin.from('users').select('auth_id').in('id', [studentUserId, parentRes.body.userId]);
+    authUserIds.push(...(created ?? []).map((u) => u.auth_id as string));
+
+    // Linking the guardian re-issued the student's invite for the guardian.
+    const { data: invites } = await admin.from('user_invites')
+      .select('purpose, accepted_at, revoked_at').eq('user_id', studentUserId).is('revoked_at', null);
+    expect(invites).toEqual([{ purpose: 'STUDENT_VIA_GUARDIAN', accepted_at: null, revoked_at: null }]);
+
+    // Email isn't configured in tests, so take a fresh link via resend (as an admin would).
+    const resend = await request(app.getHttpServer())
+      .post(`/invites/users/${studentUserId}`)
+      .set('Authorization', `Bearer ${tokenA}`)
+      .expect(201);
+    const token = new URL(resend.body.link).searchParams.get('token')!;
+
+    const accepted = await request(app.getHttpServer())
+      .post('/invites/accept').send({ token, password: `Kid-${suffix}-pw` }).expect(200);
+    expect(accepted.body.purpose).toBe('STUDENT_VIA_GUARDIAN');
+    expect(accepted.body.loginEmail).toBeUndefined();
+    const schoolSlug = `test-alpha-${suffix}`.replace(/[^a-z0-9]/g, '');
+    expect(accepted.body.loginId).toBe(`${admNo.toLowerCase()}.${schoolSlug}@students.placeholder`);
+
+    const anon = createClient(process.env.SUPABASE_URL!, process.env.SUPABASE_ANON_KEY!, {
+      auth: { autoRefreshToken: false, persistSession: false },
+      realtime: REALTIME_OPTIONS,
+    });
+    const { data: session, error } = await anon.auth.signInWithPassword({ email: accepted.body.loginId, password: `Kid-${suffix}-pw` });
+    expect(error).toBeNull();
+    const me = await request(app.getHttpServer())
+      .get('/auth/me')
+      .set('Authorization', `Bearer ${session!.session!.access_token}`)
+      .expect(200);
+    expect(me.body.role).toBe('STUDENT');
+  }, TIMEOUT);
+
+  it('Another school cannot resend an invite for this school\'s user (404, not 403)', async () => {
+    const { data: adminRow } = await admin.from('users').select('id').eq('school_id', schoolAId).eq('role', 'ADMIN').limit(1).single();
+    await request(app.getHttpServer())
+      .post(`/invites/users/${adminRow!.id}`)
+      .set('Authorization', `Bearer ${tokenB}`)
+      .expect(404);
+  }, TIMEOUT);
   it('Onboarding with a duplicate slug fails and leaves no orphaned auth user', async () => {
     const adminEmail = `orphan-check-${suffix}@test-isolation.internal`;
     await request(app.getHttpServer())
