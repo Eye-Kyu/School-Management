@@ -1,11 +1,16 @@
 import { Injectable, ForbiddenException, BadRequestException, NotFoundException } from '@nestjs/common';
 import { randomUUID } from 'crypto';
 import { SupabaseService } from '../supabase/supabase.service';
+import { InvitesService } from '../invites/invites.service';
+import { strongRandomPassword } from '../common/random-password';
 import type { CreateParentInput } from '@school-manager/types';
 
 @Injectable()
 export class GuardiansService {
-  constructor(private readonly supabase: SupabaseService) {}
+  constructor(
+    private readonly supabase: SupabaseService,
+    private readonly invites: InvitesService,
+  ) {}
 
   async list(accessToken: string) {
     const client = this.supabase.forUser(accessToken);
@@ -61,12 +66,14 @@ export class GuardiansService {
     }
 
     // 1. Create Supabase auth user
-    const tempPassword = Math.random().toString(36).slice(-10) + 'Aa1!';
+    // Never shown to anyone: the parent sets their own via the invite (or signs in by SMS code).
+    const password = strongRandomPassword();
     const { data: authData, error: authError } = await this.supabase.admin.auth.admin.createUser({
       email: input.email,
       phone: input.phone,
-      password: tempPassword,
+      password,
       email_confirm: true,
+      phone_confirm: !!input.phone,
       user_metadata: { school_id: school.id, role: 'PARENT', full_name: input.fullName },
       // SA-10: the signup trigger reads role/school_id from app_metadata (service-role-only).
       app_metadata: { school_id: school.id, role: 'PARENT' },
@@ -94,10 +101,11 @@ export class GuardiansService {
     const actualUserId = userRow?.id ?? userId;
 
     // 3. Create a guardian link for each child admission number
+    const childUserIds: string[] = [];
     for (const admNo of input.childAdmissionNos) {
       const { data: student } = await this.supabase.admin
         .from('students')
-        .select('id')
+        .select('id, user_id')
         .eq('admission_no', admNo)
         .eq('school_id', school.id)
         .maybeSingle();
@@ -111,6 +119,7 @@ export class GuardiansService {
         is_primary: true,
       });
       if (gError) throw new Error(gError.message);
+      childUserIds.push(student.user_id as string);
     }
 
     await this.audit(client, accessToken, school.id, 'guardian.create', 'user', actualUserId, {
@@ -118,7 +127,12 @@ export class GuardiansService {
       childAdmissionNos: input.childAdmissionNos,
     });
 
-    return { userId: actualUserId, temporaryPassword: tempPassword };
+    const caller = await this.supabase.currentUserRow(accessToken, 'id');
+    const createdBy = (caller?.id as string | undefined) ?? null;
+    const invite = await this.invites.tryCreateAndSend(actualUserId, createdBy);
+    // The children's set-up links were waiting for a guardian: send them now.
+    await this.invites.sendPendingStudentInvites(childUserIds, createdBy);
+    return { userId: actualUserId, invite };
   }
 
   async remove(accessToken: string, parentUserId: string) {
