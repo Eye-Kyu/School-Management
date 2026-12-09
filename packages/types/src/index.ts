@@ -38,5 +38,6 @@ export * from './schemas/platform-message';
 export * from './schemas/assist-mode';
 export * from './schemas/prefect';
 export * from './schemas/document';
+export * from './schemas/ai';
 export * from './grading';
 export * from './attendance-rate';

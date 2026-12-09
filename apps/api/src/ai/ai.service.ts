@@ -3,6 +3,7 @@ import Anthropic from '@anthropic-ai/sdk';
 import { ConfigService } from '@nestjs/config';
 import type { Response } from 'express';
 import { SupabaseService } from '../supabase/supabase.service';
+import { AiBudgetService, type AiCallContext } from './ai-budget.service';
 
 type QuizQuestion = {
   body: string;
@@ -65,6 +66,7 @@ Output ONLY valid JSON with this exact structure:
   constructor(
     private readonly config: ConfigService,
     private readonly supabase: SupabaseService,
+    private readonly budget: AiBudgetService,
   ) {
     this.anthropic = new Anthropic({
       apiKey: this.config.get<string>('ANTHROPIC_API_KEY'),
@@ -77,9 +79,11 @@ Output ONLY valid JSON with this exact structure:
     content: string,
     count = 10,
     contentType: 'text' | 'pdf_base64' = 'text',
+    ctx: Omit<AiCallContext, 'feature'>,
   ): Promise<QuizQuestion[]> {
     const apiKey = this.config.get<string>('ANTHROPIC_API_KEY');
     if (!apiKey) throw new BadRequestException('AI features require ANTHROPIC_API_KEY in environment.');
+    await this.budget.assertWithinBudget(ctx.schoolId);
 
     const userContent: Anthropic.MessageParam['content'] = contentType === 'pdf_base64'
       ? [
@@ -101,6 +105,7 @@ Output ONLY valid JSON with this exact structure:
       system: [{ type: 'text', text: this.QUIZ_SYSTEM, cache_control: { type: 'ephemeral' } }],
       messages: [{ role: 'user', content: userContent }],
     });
+    await this.budget.record({ ...ctx, feature: 'quiz_generation' }, response.model, response.usage);
 
     const text = response.content.find((b) => b.type === 'text');
     if (!text || text.type !== 'text') throw new BadRequestException('AI returned no text');
@@ -122,9 +127,10 @@ Output ONLY valid JSON with this exact structure:
     subjectAverages: { subject: string; avg: number }[];
     attendanceRate: number | null;
     teacherNotes?: string;
-  }): Promise<string> {
+  }, ctx: Omit<AiCallContext, 'feature'>): Promise<string> {
     const apiKey = this.config.get<string>('ANTHROPIC_API_KEY');
     if (!apiKey) throw new BadRequestException('AI features require ANTHROPIC_API_KEY in environment.');
+    await this.budget.assertWithinBudget(ctx.schoolId);
 
     const subjects = input.subjectAverages
       .map((s) => `${s.subject}: ${s.avg.toFixed(1)}%`)
@@ -143,6 +149,7 @@ Write a 2–3 sentence end-of-term comment for this student's report card.`;
       system: [{ type: 'text', text: this.REPORT_CARD_SYSTEM, cache_control: { type: 'ephemeral' } }],
       messages: [{ role: 'user', content: prompt }],
     });
+    await this.budget.record({ ...ctx, feature: 'report_comment' }, response.model, response.usage);
 
     const text = response.content.find((b) => b.type === 'text');
     if (!text || text.type !== 'text') throw new BadRequestException('AI returned no comment');
@@ -157,7 +164,7 @@ Write a 2–3 sentence end-of-term comment for this student's report card.`;
     conversationHistory: { role: 'user' | 'assistant'; content: string }[],
     res: Response,
     logCtx: {
-      schoolId: string | null;
+      schoolId: string;
       studentId: string | null;
       conversationId: string;
       documentTitles: string[];
@@ -219,9 +226,16 @@ Write a 2–3 sentence end-of-term comment for this student's report card.`;
 
       res.write('data: [DONE]\n\n');
 
+      const final = await stream.finalMessage();
+      await this.budget.record(
+        { schoolId: logCtx.schoolId, userId: logCtx.studentId, feature: 'tutor' },
+        final.model,
+        final.usage,
+      );
+
       // Log the session for teacher review — best-effort, must never surface
       // as a stream error since the answer has already been fully sent.
-      if (logCtx.schoolId && logCtx.studentId) {
+      if (logCtx.studentId) {
         try {
           await this.supabase.admin.from('tutor_logs').insert({
             school_id: logCtx.schoolId,
@@ -243,47 +257,6 @@ Write a 2–3 sentence end-of-term comment for this student's report card.`;
     }
   }
 
-  // ── 4b. Quiz feedback narratives ─────────────────────────────
-
-  async generateQuizFeedback(
-    quizTitle: string,
-    questions: { body: string; kind: string; points: number }[],
-    studentAnswers: { studentName: string; answers: Record<string, string>; scores: Record<string, number | null>; totalScore: number; maxScore: number }[],
-  ): Promise<{ studentName: string; feedback: string }[]> {
-    const apiKey = this.config.get<string>('ANTHROPIC_API_KEY');
-    if (!apiKey) throw new BadRequestException('AI features require ANTHROPIC_API_KEY.');
-
-    const questionSummary = questions.map((q, i) => `Q${i + 1} (${q.points}pt): ${q.body}`).join('\n');
-
-    const feedbacks: { studentName: string; feedback: string }[] = [];
-
-    for (const student of studentAnswers) {
-      const pct = student.maxScore > 0 ? Math.round((student.totalScore / student.maxScore) * 100) : 0;
-      const answerSummary = questions.map((q, i) => {
-        const ans = student.answers[`q${i}`] ?? '(no answer)';
-        const score = student.scores[`q${i}`];
-        return `Q${i + 1}: "${ans}" → ${score ?? '?'}/${q.points}pt`;
-      }).join('\n');
-
-      const response = await this.anthropic.messages.create({
-        model: 'claude-haiku-4-5', // Fast + cheap for per-student generation
-        max_tokens: 200,
-        system: [{ type: 'text', text: `You write brief, encouraging quiz feedback for school students.
-Rules: 2-3 sentences. Name one specific strength and one specific improvement area based on their answers. Be warm and constructive.
-Output ONLY the feedback text.`, cache_control: { type: 'ephemeral' } }],
-        messages: [{
-          role: 'user',
-          content: `Quiz: ${quizTitle}\nStudent: ${student.studentName}\nScore: ${student.totalScore}/${student.maxScore} (${pct}%)\n\nQuestions:\n${questionSummary}\n\nAnswers:\n${answerSummary}\n\nWrite 2-3 sentences of feedback.`,
-        }],
-      });
-
-      const text = response.content.find((b) => b.type === 'text');
-      feedbacks.push({ studentName: student.studentName, feedback: text?.type === 'text' ? text.text.trim() : 'Great effort on this quiz!' });
-    }
-
-    return feedbacks;
-  }
-
   // ── 4c. Document text extraction + chunking ──────────────────
 
   async extractAndChunkDocument(
@@ -291,6 +264,7 @@ Output ONLY the feedback text.`, cache_control: { type: 'ephemeral' } }],
     schoolId: string,
     storagePath: string,
     title: string,
+    userId: string | null,
   ): Promise<number> {
     const apiKey = this.config.get<string>('ANTHROPIC_API_KEY');
     if (!apiKey) return 0;
@@ -307,6 +281,13 @@ Output ONLY the feedback text.`, cache_control: { type: 'ephemeral' } }],
 
       if (blob.type.includes('pdf')) {
         // Send PDF to Claude for text extraction
+        // Only PDFs cost an AI call. Over budget: skip extraction rather than
+        // fail the upload (this runs fire-and-forget after a document save).
+        try {
+          await this.budget.assertWithinBudget(schoolId);
+        } catch {
+          return 0;
+        }
         const ab = await blob.arrayBuffer();
         const b64 = Buffer.from(ab).toString('base64');
         const extractRes = await this.anthropic.messages.create({
@@ -320,6 +301,7 @@ Output ONLY the feedback text.`, cache_control: { type: 'ephemeral' } }],
             ],
           }],
         });
+        await this.budget.record({ schoolId, userId, feature: 'document_extraction' }, extractRes.model, extractRes.usage);
         const block = extractRes.content.find((b) => b.type === 'text');
         text = block?.type === 'text' ? block.text : '';
       } else {
@@ -359,7 +341,7 @@ Output ONLY the feedback text.`, cache_control: { type: 'ephemeral' } }],
 
   // ── 4. Plagiarism / AI-writing detection ─────────────────────
 
-  async detectPlagiarism(submissionText: string): Promise<{
+  async detectPlagiarism(submissionText: string, ctx: Omit<AiCallContext, 'feature'>): Promise<{
     ai_probability: number;
     plagiarism_risk: 'low' | 'medium' | 'high';
     flags: string[];
@@ -387,6 +369,7 @@ Output ONLY the feedback text.`, cache_control: { type: 'ephemeral' } }],
       };
     }
 
+    await this.budget.assertWithinBudget(ctx.schoolId);
     const response = await this.anthropic.messages.create({
       model: 'claude-haiku-4-5', // Cheap + fast for this task
       max_tokens: 512,
@@ -396,6 +379,7 @@ Output ONLY the feedback text.`, cache_control: { type: 'ephemeral' } }],
         content: `Analyze this student submission for AI generation and plagiarism:\n\n---\n${submissionText.slice(0, 3000)}\n---\n\nReturn ONLY the JSON object.`,
       }],
     });
+    await this.budget.record({ ...ctx, feature: 'plagiarism_check' }, response.model, response.usage);
 
     const text = response.content.find((b) => b.type === 'text');
     if (!text || text.type !== 'text') {
