@@ -12,6 +12,7 @@ import { Button } from '@/components/ui/Button';
 import { Icon } from '@/components/ui/Icon';
 import { fieldErrors, type FieldErrors } from '@/lib/forms/fieldErrors';
 import { normalizePhone, PHONE_HINT } from '@/lib/forms/phone';
+import { InviteNotice, ResendInviteButton, type InviteResult } from '@/components/admin/InviteNotice';
 
 type Child = { admissionNo: string; studentName: string; relationship: string };
 type Parent = { userId: string; fullName: string; email: string | null; phone: string | null; children: Child[] };
@@ -46,7 +47,7 @@ export default function ParentsClient({ initialParents, students }: Props) {
   const [loading, setLoading] = useState(false);
   const [errors, setErrors] = useState<FieldErrors>({});
   const [serverError, setServerError] = useState<string | null>(null);
-  const [tempPassword, setTempPassword] = useState<string | null>(null);
+  const [inviteFor, setInviteFor] = useState<{ name: string; invite: InviteResult | null } | null>(null);
 
   // Was: type admission numbers comma-separated while reading a one-line list
   // of every enrolled student. Now search by name or admission number and pick.
@@ -94,11 +95,11 @@ export default function ParentsClient({ initialParents, students }: Props) {
     setErrors({});
     setLoading(true);
     try {
-      const res = await apiFetch<{ userId: string; temporaryPassword: string }>('/guardians', {
+      const res = await apiFetch<{ userId: string; invite: InviteResult | null }>('/guardians', {
         method: 'POST',
         body: JSON.stringify(parsed.data),
       });
-      setTempPassword(res.temporaryPassword);
+      setInviteFor({ name: parsed.data.fullName, invite: res.invite });
       toast.success(`${parsed.data.fullName} added`);
       resetForm();
       setShowForm(false);
@@ -123,15 +124,8 @@ export default function ParentsClient({ initialParents, students }: Props) {
 
   return (
     <div className="space-y-4">
-      {tempPassword && (
-        <div className="bg-amber-50 border border-amber-200 rounded-xl px-5 py-4">
-          <p className="text-sm font-medium text-amber-900">Parent account created. Share these sign-in details:</p>
-          <p className="text-sm text-amber-800 mt-1">
-            Temporary password: <span className="font-mono font-bold">{tempPassword}</span>
-          </p>
-          <p className="text-sm text-amber-800 mt-1">They should change it after first sign-in.</p>
-          <button onClick={() => setTempPassword(null)} className="text-sm text-amber-900 underline mt-2">Dismiss</button>
-        </div>
+      {inviteFor && (
+        <InviteNotice name={inviteFor.name} invite={inviteFor.invite} onDismiss={() => setInviteFor(null)} />
       )}
 
       <div className="flex justify-end">
@@ -278,7 +272,9 @@ export default function ParentsClient({ initialParents, students }: Props) {
                         ))}
                       </div>
                     </td>
-                    <td className="px-4 py-3 text-right">
+                    <td className="px-4 py-3 text-right whitespace-nowrap">
+                      <ResendInviteButton userId={p.userId}
+                        onResult={(invite) => setInviteFor({ name: p.fullName, invite })} />
                       <button
                         onClick={() => handleRemove(p.userId, p.fullName)}
                         aria-label={`Remove ${p.fullName}`}

@@ -39,5 +39,6 @@ export * from './schemas/assist-mode';
 export * from './schemas/prefect';
 export * from './schemas/document';
 export * from './schemas/ai';
+export * from './schemas/invite';
 export * from './grading';
 export * from './attendance-rate';

@@ -10,7 +10,7 @@ const ROLE_HOME: Record<string, string> = {
   SUPER_ADMIN: '/super-admin',
 };
 
-const PUBLIC_PATHS = ['/login', '/reset-password', '/update-password', '/', '/pricing', '/safety'];
+const PUBLIC_PATHS = ['/login', '/reset-password', '/update-password', '/welcome', '/', '/pricing', '/safety'];
 
 export async function middleware(request: NextRequest) {
   const { pathname } = request.nextUrl;

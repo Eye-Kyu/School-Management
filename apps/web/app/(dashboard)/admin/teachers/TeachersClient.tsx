@@ -11,6 +11,7 @@ import { ErrorSummary } from '@/components/ui/ErrorSummary';
 import { Button } from '@/components/ui/Button';
 import { fieldErrors, type FieldErrors } from '@/lib/forms/fieldErrors';
 import { normalizePhone, PHONE_HINT } from '@/lib/forms/phone';
+import { InviteNotice, ResendInviteButton, type InviteResult } from '@/components/admin/InviteNotice';
 
 const LABELS = { fullName: 'Full name', email: 'Email', phone: 'Phone', staffNo: 'Staff number', departmentId: 'Department' };
 const IDS = { fullName: 'teacher-name', email: 'teacher-email', phone: 'teacher-phone', staffNo: 'teacher-staff-no', departmentId: 'teacher-dept' };
@@ -40,7 +41,7 @@ export default function TeachersClient({
   const [phone, setPhone] = useState('');
   const [staffNo, setStaffNo] = useState('');
   const [departmentId, setDepartmentId] = useState('');
-  const [tempPassword, setTempPassword] = useState('');
+  const [inviteFor, setInviteFor] = useState<{ name: string; invite: InviteResult | null } | null>(null);
   const [errors, setErrors] = useState<FieldErrors>({});
   const [serverError, setServerError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
@@ -73,18 +74,23 @@ export default function TeachersClient({
 
     setLoading(true);
     try {
-      const created = await apiFetch<TeacherRow & { temporaryPassword: string }>('/teachers', {
+      const created = await apiFetch<Omit<TeacherRow, 'user' | 'department_row'> & { userId: string; invite: InviteResult | null }>('/teachers', {
         method: 'POST',
         body: JSON.stringify(result.data),
       });
-      setTempPassword(created.temporaryPassword);
+      setInviteFor({ name: result.data.fullName, invite: created.invite });
+      // The API returns the teachers row only; fill in the user from the form.
       setTeachers((prev) => [...prev, {
         ...created,
+        user: {
+          id: created.userId, full_name: result.data.fullName, email: result.data.email ?? null,
+          phone: result.data.phone ?? null, is_active: true,
+        },
         department_row: departments.find((d) => d.id === departmentId) ?? null,
       }]);
       setShowForm(false);
       setFullName(''); setEmail(''); setPhone(''); setStaffNo(''); setDepartmentId('');
-      toast.success(`${created.user?.full_name ?? 'Teacher'} added`);
+      toast.success(`${result.data.fullName} added`);
       router.refresh();
     } catch (err) {
       setServerError(err instanceof Error ? err.message : 'Could not add the teacher. Please try again.');
@@ -122,13 +128,8 @@ export default function TeachersClient({
 
   return (
     <div className="space-y-4">
-      {tempPassword && (
-        <div className="bg-amber-50 border border-amber-200 rounded-lg p-4 text-sm">
-          <p className="font-medium text-amber-800">Teacher created — share these credentials:</p>
-          <p className="mt-1 text-amber-700 font-mono">Temporary password: {tempPassword}</p>
-          <p className="text-xs text-amber-600 mt-1">The teacher must change this on first login.</p>
-          <button onClick={() => setTempPassword('')} className="mt-2 text-xs text-amber-500 underline">Dismiss</button>
-        </div>
+      {inviteFor && (
+        <InviteNotice name={inviteFor.name} invite={inviteFor.invite} onDismiss={() => setInviteFor(null)} />
       )}
 
       <div className="flex items-center gap-3 flex-wrap">
@@ -212,6 +213,8 @@ export default function TeachersClient({
                     <option key={d.id} value={d.id}>{d.name}</option>
                   ))}
                 </select>
+                <ResendInviteButton userId={t.user.id}
+                  onResult={(invite) => setInviteFor({ name: t.user.full_name, invite })} />
                 <button onClick={() => handleDeactivate(t.id)}
                   className="text-xs text-slate-400 hover:text-red-600 transition-colors">Deactivate</button>
               </div>

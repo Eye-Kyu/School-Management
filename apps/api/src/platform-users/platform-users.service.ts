@@ -1,6 +1,7 @@
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import { randomUUID } from 'crypto';
 import { SupabaseService } from '../supabase/supabase.service';
+import { strongRandomPassword } from '../common/random-password';
 import type { CreateSuperAdminInput, UpdateSuperAdminPermissionsInput, UpdateUserStatusInput } from '@school-manager/types';
 
 const DEFAULT_PAGE_SIZE = 50;
@@ -100,7 +101,9 @@ export class PlatformUsersService {
     }
     const caller = await this.resolveCaller(callerAuthId);
 
-    const tempPassword = Math.random().toString(36).slice(-10) + 'Aa1!';
+    // Platform staff have no school, so they can't use school invites: the
+    // creator is shown this once and hands it over.
+    const tempPassword = strongRandomPassword();
     const { data: authData, error: authError } = await this.supabase.admin.auth.admin.createUser({
       email: input.email,
       phone: input.phone,

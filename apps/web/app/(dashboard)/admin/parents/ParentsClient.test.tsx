@@ -40,7 +40,7 @@ describe('ParentsClient form', () => {
   });
 
   it('finds children by name or admission number and posts their admission numbers', async () => {
-    apiFetch.mockResolvedValue({ userId: 'u1', temporaryPassword: 'tmp-123' });
+    apiFetch.mockResolvedValue({ userId: 'u1', invite: { kind: 'PHONE_SIGN_IN', link: 'http://x/login', deliveredTo: ['+2547*****78'], delivered: true } });
     setup();
     fireEvent.change(screen.getByLabelText(/Full name/), { target: { value: 'Jane Otieno' } });
     fireEvent.change(screen.getByLabelText(/Phone/), { target: { value: '0712 345 678' } });
@@ -67,7 +67,7 @@ describe('ParentsClient form', () => {
       childAdmissionNos: ['ADM001', 'ADM002'],
       relationship: 'GUARDIAN',
     });
-    expect(await screen.findByText('tmp-123')).toBeInTheDocument();
+    expect(await screen.findByText(/Jane Otieno was sent an SMS/)).toBeInTheDocument();
   });
 
   it('lets a chosen child be removed', () => {

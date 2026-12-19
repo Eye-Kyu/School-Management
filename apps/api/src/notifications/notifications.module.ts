@@ -9,6 +9,6 @@ import { WhatsAppWebhookController } from './whatsapp-webhook.controller';
 @Module({
   providers: [NotificationsService, NotificationsScheduler, AfricasTalkingClient, WhatsAppClient],
   controllers: [NotificationsController, WhatsAppWebhookController],
-  exports: [NotificationsService],
+  exports: [NotificationsService, AfricasTalkingClient],
 })
 export class NotificationsModule {}

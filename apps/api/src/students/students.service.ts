@@ -2,6 +2,8 @@ import { Injectable, ForbiddenException, NotFoundException, BadRequestException 
 import { randomUUID } from 'crypto';
 import ExcelJS from 'exceljs';
 import { SupabaseService } from '../supabase/supabase.service';
+import { InvitesService } from '../invites/invites.service';
+import { strongRandomPassword } from '../common/random-password';
 import { csvCell } from '../common/csv';
 import type { CreateStudentInput, UpdateUserInput, PromoteStudentsInput } from '@school-manager/types';
 import { StudentCsvRow } from '@school-manager/types';
@@ -73,9 +75,21 @@ export async function buildNemisXlsx(rows: NemisRow[]): Promise<string> {
   return Buffer.from(buffer).toString('base64');
 }
 
+/**
+ * Sign-in ID for a student with no email of their own. Includes the school
+ * slug: admission numbers repeat across schools, and auth emails are global.
+ */
+export function studentPlaceholderEmail(admissionNo: string, schoolSlug: string): string {
+  const clean = (v: string) => v.toLowerCase().replace(/[^a-z0-9]/g, '');
+  return `${clean(admissionNo)}.${clean(schoolSlug)}@students.placeholder`;
+}
+
 @Injectable()
 export class StudentsService {
-  constructor(private readonly supabase: SupabaseService) {}
+  constructor(
+    private readonly supabase: SupabaseService,
+    private readonly invites: InvitesService,
+  ) {}
 
   async list(accessToken: string) {
     const client = this.supabase.forUser(accessToken);
@@ -96,18 +110,20 @@ export class StudentsService {
     const client = this.supabase.forUser(accessToken);
     await this.requireAdmin(accessToken);
 
-    const { data: school } = await client.from('schools').select('id').single();
+    const { data: school } = await client.from('schools').select('id, slug').single();
     if (!school) throw new ForbiddenException('No school found');
 
     if (!input.email && !input.phone) {
       throw new BadRequestException('Student must have either an email or phone number');
     }
 
-    const tempPassword = Math.random().toString(36).slice(-10) + 'Aa1!';
+    // Students sign in with email + password; the password is set by a
+    // guardian through the invite link. Without an email of their own they
+    // get a per-school placeholder sign-in ID. Their phone stays off the auth
+    // user: it is often a parent's number, and auth phones must be unique.
     const { data: authData, error: authError } = await this.supabase.admin.auth.admin.createUser({
-      email: input.email,
-      phone: input.phone,
-      password: tempPassword,
+      email: input.email ?? studentPlaceholderEmail(input.admissionNo, school.slug as string),
+      password: strongRandomPassword(),
       email_confirm: true,
       user_metadata: {
         school_id: school.id,
@@ -168,7 +184,9 @@ export class StudentsService {
       admissionNo: input.admissionNo,
     });
 
-    return { ...student, temporaryPassword: tempPassword };
+    const caller = await this.supabase.currentUserRow(accessToken, 'id');
+    const invite = await this.invites.tryCreateAndSend(actualUserId, (caller?.id as string | undefined) ?? null);
+    return { ...student, invite };
   }
 
   async update(accessToken: string, studentId: string, input: UpdateUserInput) {
@@ -235,7 +253,7 @@ export class StudentsService {
     const client = this.supabase.forUser(accessToken);
     await this.requireAdmin(accessToken);
 
-    const { data: school } = await client.from('schools').select('id').single();
+    const { data: school } = await client.from('schools').select('id, slug').single();
     if (!school) throw new ForbiddenException('No school found');
 
     const { data: callerRow } = await client
@@ -250,7 +268,7 @@ export class StudentsService {
       if (!header.includes(h)) throw new BadRequestException(`Missing required column: ${h}`);
     }
 
-    type RowResult = { row: number; result: 'ok' | 'error'; admissionNo?: string; tempEmail?: string; tempPassword?: string; message?: string };
+    type RowResult = { row: number; result: 'ok' | 'error'; admissionNo?: string; loginId?: string; message?: string };
     const rows: RowResult[] = [];
 
     for (let i = 1; i < lines.length; i++) {
@@ -293,14 +311,13 @@ export class StudentsService {
         continue;
       }
 
-      // Generate placeholder credentials — admin updates contact info later
-      const safeAdm = parsed.data.admissionNo.toLowerCase().replace(/[^a-z0-9]/g, '');
-      const tempEmail = `${safeAdm}@students.placeholder`;
-      const tempPassword = Math.random().toString(36).slice(-10) + 'Aa1!';
+      // Placeholder sign-in ID; a guardian sets the password once linked
+      // (invites are sent when the guardian is added).
+      const tempEmail = studentPlaceholderEmail(parsed.data.admissionNo, school.slug as string);
 
       const { data: authData, error: authError } = await this.supabase.admin.auth.admin.createUser({
         email: tempEmail,
-        password: tempPassword,
+        password: strongRandomPassword(),
         email_confirm: true,
         user_metadata: { school_id: school.id, role: 'STUDENT', full_name: parsed.data.fullName },
         // SA-10: the signup trigger reads role/school_id from app_metadata (service-role-only).
@@ -344,7 +361,7 @@ export class StudentsService {
       if (studentErr) {
         rows.push({ row: i + 1, result: 'error', admissionNo: parsed.data.admissionNo, message: studentErr.message });
       } else {
-        rows.push({ row: i + 1, result: 'ok', admissionNo: parsed.data.admissionNo, tempEmail, tempPassword });
+        rows.push({ row: i + 1, result: 'ok', admissionNo: parsed.data.admissionNo, loginId: tempEmail });
       }
     }
 

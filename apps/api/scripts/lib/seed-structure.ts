@@ -7,6 +7,7 @@ import { randomUUID } from 'crypto';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { SuperAdminService } from '../../src/super-admin/super-admin.service';
 import { SupabaseService } from '../../src/supabase/supabase.service';
+import type { InvitesService } from '../../src/invites/invites.service';
 import type { SeedLogger } from './seed-logger';
 import type { SeededClass, SeededSubject, SeededSubjectAssignment, SeededDepartment, SeededTeacher, SeededTerm, SeededSchool } from './types';
 
@@ -28,7 +29,9 @@ import type { SeededClass, SeededSubject, SeededSubjectAssignment, SeededDepartm
  */
 export async function seedSchool(logger: SeedLogger, schoolName: string): Promise<{ school: SeededSchool; admin: SupabaseClient }> {
   const supabaseService = new SupabaseService();
-  const superAdmin = new SuperAdminService(supabaseService);
+  // createSchool() never sends invites (only onboardSchool() does), so the
+  // seed doesn't need the notifications stack behind InvitesService.
+  const superAdmin = new SuperAdminService(supabaseService, null as unknown as InvitesService);
 
   const slug = schoolName
     .toLowerCase()

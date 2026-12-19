@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import BackButton from '@/components/BackButton';
 import { apiFetch } from '@/lib/api';
+import { InviteNotice, type InviteResult } from '@/components/admin/InviteNotice';
 
 type ModuleRow = {
   key: string;
@@ -18,7 +19,7 @@ type ModuleRow = {
 
 type OnboardResult = {
   school: { id: string; name: string; slug: string };
-  admin: { full_name: string; email: string | null; phone: string | null; temporaryPassword: string };
+  admin: { full_name: string; email: string | null; phone: string | null; invite: InviteResult | null };
 };
 
 const STEPS = ['School info', 'Initial admin', 'Modules', 'Review & create'];
@@ -52,6 +53,7 @@ export default function OnboardSchoolPage() {
   const [submitting, setSubmitting] = useState(false);
   const [err, setErr] = useState('');
   const [result, setResult] = useState<OnboardResult | null>(null);
+  const [inviteDismissed, setInviteDismissed] = useState(false);
 
   useEffect(() => {
     apiFetch<ModuleRow[]>('/super-admin/modules')
@@ -106,15 +108,13 @@ export default function OnboardSchoolPage() {
           <h1 className="text-2xl font-semibold">School created</h1>
           <p className="text-sm text-slate-500 mt-0.5">{result.school.name} is ready to go.</p>
         </div>
-        <div className="bg-white border border-slate-200 rounded-xl p-5 space-y-3">
-          <p className="text-sm text-slate-600">
-            Share these credentials with the school's admin — this password is shown only once.
-          </p>
-          <div className="bg-slate-50 rounded-lg p-4 space-y-1 text-sm font-mono">
-            <p>{result.admin.email ?? result.admin.phone}</p>
-            <p className="text-lg font-semibold">{result.admin.temporaryPassword}</p>
-          </div>
-        </div>
+        {!inviteDismissed && (
+          <InviteNotice
+            name={result.admin.full_name}
+            invite={result.admin.invite}
+            onDismiss={() => setInviteDismissed(true)}
+          />
+        )}
         <Link
           href={`/super-admin/schools/${result.school.id}`}
           className="inline-block px-4 py-2 rounded-lg bg-slate-900 text-white text-sm font-medium hover:bg-slate-700"

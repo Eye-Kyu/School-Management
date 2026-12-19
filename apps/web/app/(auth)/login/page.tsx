@@ -147,7 +147,11 @@ function LoginPageInner() {
     }
     setPhone(normalized);
     setLoading(true);
-    const { error: authError } = await supabase.auth.signInWithOtp({ phone: normalized });
+    const { error: authError } = await supabase.auth.signInWithOtp({
+      phone: normalized,
+      // Accounts are created by the school; an unknown number must not sign up.
+      options: { shouldCreateUser: false },
+    });
     setLoading(false);
     if (authError) { fail(friendlyAuthError(authError.message), 'phone'); return; }
     setOtpSent(true);

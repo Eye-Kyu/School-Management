@@ -12,6 +12,7 @@ import { Button } from '@/components/ui/Button';
 import { fieldErrors, type FieldErrors } from '@/lib/forms/fieldErrors';
 import { todayLocalIso as todayIso } from '@/lib/forms/localDateTime';
 import { normalizePhone, PHONE_HINT } from '@/lib/forms/phone';
+import { InviteNotice, ResendInviteButton, type InviteResult } from '@/components/admin/InviteNotice';
 
 const LABELS = {
   fullName: 'Full name', email: 'Email', phone: 'Phone', admissionNo: 'Admission number',
@@ -27,7 +28,7 @@ const IDS = {
 type StudentRow = {
   id: string;
   admission_no: string;
-  user: { full_name: string; email: string | null; phone: string | null };
+  user: { id: string; full_name: string; email: string | null; phone: string | null };
   class: { id: string; name: string } | null;
 };
 type ClassOption = { id: string; name: string; grade_level: number };
@@ -59,7 +60,7 @@ export default function StudentsClient({
   const [county, setCounty] = useState('');
   const [subCounty, setSubCounty] = useState('');
   const [dateOfBirth, setDateOfBirth] = useState('');
-  const [tempPassword, setTempPassword] = useState('');
+  const [inviteFor, setInviteFor] = useState<{ name: string; invite: InviteResult | null } | null>(null);
   const [errors, setErrors] = useState<FieldErrors>({});
   const [formError, setFormError] = useState('');
   const [formLoading, setFormLoading] = useState(false);
@@ -126,16 +127,23 @@ export default function StudentsClient({
 
     setFormLoading(true);
     try {
-      const created = await apiFetch<StudentRow & { temporaryPassword: string }>('/students', {
+      const created = await apiFetch<{ id: string; admission_no: string; user_id: string; invite: InviteResult | null }>('/students', {
         method: 'POST',
         body: JSON.stringify(result.data),
       });
-      setTempPassword(created.temporaryPassword);
-      setStudents((prev) => [...prev, created]);
+      setInviteFor({ name: result.data.fullName, invite: created.invite });
+      // The API returns the students row only; fill in user/class from the form.
+      const cls = classes.find((c) => c.id === result.data.classId);
+      setStudents((prev) => [...prev, {
+        id: created.id,
+        admission_no: created.admission_no,
+        user: { id: created.user_id, full_name: result.data.fullName, email: result.data.email ?? null, phone: result.data.phone ?? null },
+        class: cls ? { id: cls.id, name: cls.name } : null,
+      }]);
       setMode('list');
       setFullName(''); setEmail(''); setPhone(''); setAdmissionNo(''); setClassId(''); setGender('');
       setDateOfBirth(''); setBirthCertificateNo(''); setNationality(''); setCounty(''); setSubCounty('');
-      toast.success(`${created.user?.full_name ?? 'Student'} enrolled`);
+      toast.success(`${result.data.fullName} enrolled`);
       router.refresh();
     } catch (err) {
       setFormError(err instanceof Error ? err.message : 'Could not enrol the student. Please try again.');
@@ -174,13 +182,8 @@ export default function StudentsClient({
 
   return (
     <div className="space-y-4">
-      {/* Temp password from single enrol */}
-      {tempPassword && (
-        <div className="bg-amber-50 border border-amber-200 rounded-lg p-4 text-sm">
-          <p className="font-medium text-amber-800">Student enrolled — temporary password:</p>
-          <p className="mt-1 font-mono text-amber-700">{tempPassword}</p>
-          <button onClick={() => setTempPassword('')} className="mt-2 text-xs text-amber-500 underline">Dismiss</button>
-        </div>
+      {inviteFor && (
+        <InviteNotice name={inviteFor.name} invite={inviteFor.invite} onDismiss={() => setInviteFor(null)} />
       )}
 
       {/* Action buttons */}
@@ -308,7 +311,7 @@ export default function StudentsClient({
             </pre>
             <p className="text-xs text-slate-500 mt-1">
               Required: <span className="font-medium">admissionNo, fullName, className</span>. Optional: gender (MALE/FEMALE/OTHER), dateOfBirth (YYYY-MM-DD).
-              <br />Class names must exactly match existing classes. A placeholder login will be generated for each student.
+              <br />Class names must exactly match existing classes. A sign-in ID is generated for each student; their guardian sets the password.
             </p>
           </div>
           <div>
@@ -332,12 +335,15 @@ export default function StudentsClient({
                 {importResult.failed > 0 ? `, ${importResult.failed} failed` : ''}
               </p>
               {importResult.rows.some(r => r.result === 'ok') && (
-                <div className="bg-amber-50 border border-amber-200 rounded-lg p-3">
-                  <p className="text-xs font-medium text-amber-800 mb-2">Save these temporary credentials before dismissing:</p>
+                <div className="bg-slate-50 border border-slate-200 rounded-lg p-3">
+                  <p className="text-sm text-slate-700 mb-2">
+                    Each student&apos;s set-up link goes to their parent or guardian when you add one on the
+                    Parents page. Their sign-in IDs:
+                  </p>
                   <div className="space-y-1">
                     {importResult.rows.filter(r => r.result === 'ok').map((r: any) => (
-                      <p key={r.row} className="text-xs font-mono text-amber-700">
-                        {r.admissionNo}: {r.tempEmail} / {r.tempPassword}
+                      <p key={r.row} className="text-xs font-mono text-slate-700 break-all">
+                        {r.admissionNo}: {r.loginId}
                       </p>
                     ))}
                   </div>
@@ -384,6 +390,8 @@ export default function StudentsClient({
                 >
                   Report Card
                 </Link>
+                <ResendInviteButton userId={s.user.id}
+                  onResult={(invite) => setInviteFor({ name: s.user.full_name, invite })} />
                 <button onClick={() => handleDeactivate(s.id)}
                   className="text-xs text-slate-500 hover:text-red-600 transition-colors">Remove</button>
               </div>
