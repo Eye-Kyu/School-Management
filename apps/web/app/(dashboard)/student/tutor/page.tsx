@@ -58,7 +58,12 @@ export default function AiTutorPage() {
         },
       );
 
-      if (!res.ok || !res.body) throw new Error('Request failed');
+      if (!res.ok || !res.body) {
+        // 429 carries a readable reason (rate limit or the school's monthly
+        // AI allowance); anything else stays generic.
+        const body = (await res.json().catch(() => null)) as { message?: unknown } | null;
+        throw new Error(res.status === 429 && typeof body?.message === 'string' ? body.message : 'Request failed');
+      }
 
       const reader = res.body.getReader();
       const decoder = new TextDecoder();

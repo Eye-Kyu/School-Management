@@ -1,4 +1,6 @@
 import { Body, Controller, Delete, Get, Param, Patch, Post, Query, UseGuards } from '@nestjs/common';
+import { Throttle } from '@nestjs/throttler';
+import { LIMITS } from '../common/throttle/limits';
 import { AuthGuard } from '../auth/auth.guard';
 import { AccessToken, CurrentUser } from '../common/decorators/current-user.decorator';
 import { ZodValidationPipe } from '../common/pipes/zod-validation.pipe';
@@ -38,6 +40,7 @@ export class StudentsController {
     return this.students.promote(token, user.id, body);
   }
 
+  @Throttle(LIMITS.import)
   @Post('import')
   importCsv(
     @AccessToken() token: string,

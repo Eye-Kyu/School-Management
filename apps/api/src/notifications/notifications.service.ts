@@ -3,6 +3,7 @@ import { randomUUID, createHmac } from 'crypto';
 import { ConfigService } from '@nestjs/config';
 import { SupabaseService } from '../supabase/supabase.service';
 import { AfricasTalkingClient } from './africastalking.client';
+import { WhatsAppClient } from './whatsapp.client';
 import { invalidateUserFeedCache } from '../notifications-aggregation/feed-cache';
 import { getNotificationHmacSecret } from '../common/notification-secret';
 
@@ -14,6 +15,15 @@ import { getNotificationHmacSecret } from '../common/notification-secret';
 // cost for one event, since receipts are generated on-demand, not staged.
 const SMS_ELIGIBLE_TYPES = new Set<string>(['ABSENT_STUDENT', 'PAYMENT_RECEIVED']);
 const SMS_MAX_ATTEMPTS = 3;
+// WhatsApp covers the same types as SMS: the ones a parent needs to see
+// quickly, each mapped onto the single approved UTILITY template.
+const WHATSAPP_ELIGIBLE_TYPES = SMS_ELIGIBLE_TYPES;
+const WHATSAPP_MAX_ATTEMPTS = 3;
+const WHATSAPP_PROVIDER = 'META_WHATSAPP';
+// Meta's delivery statuses only move forward; webhooks can arrive out of
+// order (a "read" before its "delivered"), so a lower rank never overwrites
+// a higher one. "failed" can follow "sent" and always wins.
+const WHATSAPP_STATUS_RANK: Record<string, number> = { sent: 1, delivered: 2, read: 3, failed: 4 };
 
 export type NotifType =
   | 'ABSENT_STUDENT'
@@ -43,11 +53,25 @@ interface BrevoClient {
 type PendingNotif = {
   id: string; school_id: string; recipient_id: string; type: string; title: string; body: string;
   email_sent_at: string | null; sms_status: string; sms_send_attempts: number;
+  whatsapp_status: string; whatsapp_send_attempts: number;
   metadata: { paymentId?: string; paymentType?: 'paystack' | 'paybill' } | null;
 };
 const RECEIPT_NOTIF_TYPES = new Set<string>(['PAYMENT_RECEIVED', 'RECEIPT_AVAILABLE']);
 type UserRow = { id: string; email: string | null; phone: string | null };
-type PrefRow = { user_id: string; notification_type: string; email_enabled: boolean; sms_enabled: boolean };
+type PrefRow = { user_id: string; notification_type: string; email_enabled: boolean; sms_enabled: boolean; whatsapp_enabled: boolean };
+
+type WhatsAppStatusEvent = {
+  id?: string;
+  status?: string;
+  timestamp?: string;
+  errors?: { code?: number; title?: string; message?: string }[];
+  conversation?: { id?: string };
+  pricing?: { category?: string };
+};
+type WhatsAppWebhookPayload = {
+  object?: string;
+  entry?: { changes?: { field?: string; value?: { statuses?: WhatsAppStatusEvent[] } }[] }[];
+};
 
 export interface NotifPayload {
   schoolId: string;
@@ -70,6 +94,7 @@ export class NotificationsService {
     private readonly supabase: SupabaseService,
     private readonly config: ConfigService,
     private readonly africasTalking: AfricasTalkingClient,
+    private readonly whatsApp: WhatsAppClient,
   ) {
     this.initBrevo();
   }
@@ -102,6 +127,7 @@ export class NotificationsService {
       metadata: p.metadata ?? null,
       email_sent_at: p.skipExternalChannels ? now : null,
       sms_status: p.skipExternalChannels ? 'ABANDONED' : 'PENDING',
+      whatsapp_status: p.skipExternalChannels ? 'ABANDONED' : 'PENDING',
       deliver_after: p.deliverAfter ?? null,
     }));
 
@@ -160,7 +186,7 @@ export class NotificationsService {
   /**
    * Dispatcher — called by the scheduler every minute.
    * Sends pending email (Brevo) and, for SMS-eligible types, pending SMS
-   * (Africa's Talking) notifications. Uses admin client to bypass RLS.
+   * (Africa's Talking) and WhatsApp (Meta Cloud API) notifications. Uses admin client to bypass RLS.
    * Per-row errors are logged, not thrown.
    *
    * Concurrency safety (BUG-4, docs/bug-triage.md): NotificationsScheduler's
@@ -171,7 +197,8 @@ export class NotificationsService {
    * claims a row (sms_status PENDING -> SENDING via a single conditional
    * UPDATE...RETURNING) before ever calling the paid, external, non-
    * idempotent sendSms() — a second concurrent dispatch() sees 0 rows
-   * claimed and skips. The email branch has the identical theoretical race
+   * claimed and skips. The WhatsApp branch uses the identical claim on
+   * whatsapp_status (also paid per conversation). The email branch has the identical theoretical race
    * (email_sent_at IS NULL -> send -> write) but is a deliberately accepted,
    * lower-severity gap: no per-message cost, and no retry-attempt-count
    * field to build the same claim pattern onto without a new column. Do not
@@ -186,10 +213,13 @@ export class NotificationsService {
     // lifecycles on the same row, so a row already done with email but
     // still retrying SMS (or vice versa) must still be fetched.
     const smsTypesList = Array.from(SMS_ELIGIBLE_TYPES).join(',');
+    const waTypesList = Array.from(WHATSAPP_ELIGIBLE_TYPES).join(',');
     const { data: rows, error } = await this.supabase.admin
       .from('notifications')
-      .select('id, school_id, recipient_id, type, title, body, email_sent_at, sms_status, sms_send_attempts, metadata')
-      .or(`email_sent_at.is.null,and(sms_status.eq.PENDING,type.in.(${smsTypesList}))`)
+      .select('id, school_id, recipient_id, type, title, body, email_sent_at, sms_status, sms_send_attempts, whatsapp_status, whatsapp_send_attempts, metadata')
+      .or(
+        `email_sent_at.is.null,and(sms_status.eq.PENDING,type.in.(${smsTypesList})),and(whatsapp_status.eq.PENDING,type.in.(${waTypesList}))`,
+      )
       .or(`deliver_after.is.null,deliver_after.lte.${now}`)
       .gte('created_at', cutoff)
       .limit(100);
@@ -207,16 +237,18 @@ export class NotificationsService {
       this.supabase.admin.from('users').select('id, email, phone').in('id', recipientIds),
       this.supabase.admin
         .from('notification_preferences')
-        .select('user_id, notification_type, email_enabled, sms_enabled')
+        .select('user_id, notification_type, email_enabled, sms_enabled, whatsapp_enabled')
         .in('user_id', recipientIds),
     ]);
 
     const userMap = Object.fromEntries(((users ?? []) as UserRow[]).map((u) => [u.id, u]));
 
-    // prefMap[user_id][notification_type] = { email, sms }
-    const prefMap: Record<string, Record<string, { email: boolean; sms: boolean }>> = {};
+    // prefMap[user_id][notification_type] = { email, sms, whatsapp }
+    const prefMap: Record<string, Record<string, { email: boolean; sms: boolean; whatsapp: boolean }>> = {};
     for (const p of (prefs as PrefRow[]) ?? []) {
-      (prefMap[p.user_id] ??= {})[p.notification_type] = { email: p.email_enabled, sms: p.sms_enabled };
+      (prefMap[p.user_id] ??= {})[p.notification_type] = {
+        email: p.email_enabled, sms: p.sms_enabled, whatsapp: p.whatsapp_enabled ?? false,
+      };
     }
 
     const senderEmail = this.config.get<string>('BREVO_SENDER_EMAIL') ?? 'noreply@schoolmanager.app';
@@ -254,7 +286,7 @@ export class NotificationsService {
           notifPatch.sms_status = 'ABANDONED'; // opted out — not a failure, nothing to audit-log
         } else if (!user.phone) {
           notifPatch.sms_status = 'ABANDONED';
-          await this.logSmsAbandoned(row, 'No phone number on file');
+          await this.logChannelAbandoned(row, 'sms', 'No phone number on file');
         } else {
           // Atomically claim this row before ever calling the paid,
           // external, non-idempotent sendSms() — see the dispatch() header
@@ -274,18 +306,55 @@ export class NotificationsService {
               notifPatch.sms_status = 'SENT';
               notifPatch.sms_sent_at = new Date().toISOString();
               genuinelyDelivered = true;
-              await this.logMessageSend(row, user.phone, result);
+              await this.logMessageSend(row, user.phone, 'SMS', 'AFRICASTALKING', result);
             } else {
               const attempts = (row.sms_send_attempts ?? 0) + 1;
               notifPatch.sms_send_attempts = attempts;
               if (attempts >= SMS_MAX_ATTEMPTS) {
                 notifPatch.sms_status = 'ABANDONED';
-                await this.logSmsAbandoned(row, result.error ?? 'Unknown error');
+                await this.logChannelAbandoned(row, 'sms', result.error ?? 'Unknown error');
               } else {
                 // Release the claim for the next tick's retry — must be
                 // explicit now (previously implicit, since a retry-able
                 // failure never touched the row at all).
                 notifPatch.sms_status = 'PENDING';
+              }
+            }
+          }
+        }
+      }
+
+      // ── WhatsApp — same types and same claim-before-send as SMS ──
+      if (WHATSAPP_ELIGIBLE_TYPES.has(row.type) && row.whatsapp_status === 'PENDING') {
+        const waEnabled = prefMap[row.recipient_id]?.[row.type]?.whatsapp ?? false;
+        if (!waEnabled) {
+          notifPatch.whatsapp_status = 'ABANDONED'; // not opted in — not a failure
+        } else if (!user.phone) {
+          notifPatch.whatsapp_status = 'ABANDONED';
+          await this.logChannelAbandoned(row, 'whatsapp', 'No phone number on file');
+        } else {
+          const { data: claimed } = await this.supabase.admin
+            .from('notifications')
+            .update({ whatsapp_status: 'SENDING' })
+            .eq('id', row.id)
+            .eq('whatsapp_status', 'PENDING')
+            .select('id');
+
+          if (claimed && claimed.length > 0) {
+            const result = await this.whatsApp.sendTemplate(user.phone, row.title, row.body);
+            if (result.success) {
+              notifPatch.whatsapp_status = 'SENT';
+              notifPatch.whatsapp_sent_at = new Date().toISOString();
+              genuinelyDelivered = true;
+              await this.logMessageSend(row, user.phone, 'WHATSAPP', WHATSAPP_PROVIDER, { providerMessageId: result.providerMessageId, cost: null });
+            } else {
+              const attempts = (row.whatsapp_send_attempts ?? 0) + 1;
+              notifPatch.whatsapp_send_attempts = attempts;
+              if (attempts >= WHATSAPP_MAX_ATTEMPTS) {
+                notifPatch.whatsapp_status = 'ABANDONED';
+                await this.logChannelAbandoned(row, 'whatsapp', result.error ?? 'Unknown error');
+              } else {
+                notifPatch.whatsapp_status = 'PENDING';
               }
             }
           }
@@ -316,14 +385,20 @@ export class NotificationsService {
       .is('receipt_sent_at', null);
   }
 
-  private async logMessageSend(row: PendingNotif, phone: string, result: { providerMessageId: string | null; cost: string | null }) {
+  private async logMessageSend(
+    row: PendingNotif,
+    phone: string,
+    channel: 'SMS' | 'WHATSAPP',
+    provider: string,
+    result: { providerMessageId: string | null; cost: string | null },
+  ) {
     const { amount, currency } = this.parseSmsCost(result.cost);
     const { error } = await this.supabase.admin.from('message_send_log').insert({
       id: randomUUID(),
       school_id: row.school_id,
       notification_id: row.id,
-      channel: 'SMS',
-      provider: 'AFRICASTALKING',
+      channel,
+      provider,
       provider_message_id: result.providerMessageId,
       recipient_phone: phone,
       cost_amount: amount,
@@ -335,18 +410,66 @@ export class NotificationsService {
     }
   }
 
-  private async logSmsAbandoned(row: PendingNotif, reason: string) {
+  private async logChannelAbandoned(row: PendingNotif, channel: 'sms' | 'whatsapp', reason: string) {
     const { error } = await this.supabase.admin.from('audit_logs').insert({
       id: randomUUID(),
       school_id: row.school_id,
       user_id: row.recipient_id,
-      action: 'notification.sms_abandoned',
+      action: `notification.${channel}_abandoned`,
       entity_type: 'notification',
       entity_id: row.id,
       metadata: { notifType: row.type, reason },
     });
     if (error) {
-      console.error('[NotificationsService] audit_logs sms_abandoned insert failed:', error.message);
+      console.error(`[NotificationsService] audit_logs ${channel}_abandoned insert failed:`, error.message);
+    }
+  }
+
+  /**
+   * Meta status webhook: records sent / delivered / read / failed against the
+   * message_send_log row for that message. The signature has already been
+   * checked by the controller. Unknown message ids are ignored (they belong
+   * to another environment sharing the same WhatsApp number, or predate the
+   * log row's insert by a few ms and will be superseded by the next status).
+   */
+  async handleWhatsAppWebhook(payload: WhatsAppWebhookPayload): Promise<void> {
+    if (payload.object !== 'whatsapp_business_account') return;
+    const statuses: WhatsAppStatusEvent[] = [];
+    for (const entry of payload.entry ?? []) {
+      for (const change of entry.changes ?? []) {
+        if (change.field === 'messages') statuses.push(...(change.value?.statuses ?? []));
+      }
+    }
+
+    for (const s of statuses) {
+      if (!s.id || !s.status || !(s.status in WHATSAPP_STATUS_RANK)) continue;
+      const { data: existing } = await this.supabase.admin
+        .from('message_send_log')
+        .select('id, delivery_status')
+        .eq('provider', WHATSAPP_PROVIDER)
+        .eq('provider_message_id', s.id)
+        .maybeSingle();
+      if (!existing) continue;
+
+      const currentRank = WHATSAPP_STATUS_RANK[(existing as { delivery_status: string | null }).delivery_status ?? ''] ?? 0;
+      if (WHATSAPP_STATUS_RANK[s.status]! <= currentRank) continue;
+
+      const seconds = Number(s.timestamp);
+      const patch: Record<string, unknown> = {
+        delivery_status: s.status,
+        delivery_status_at: Number.isFinite(seconds) ? new Date(seconds * 1000).toISOString() : new Date().toISOString(),
+      };
+      if (s.conversation?.id) patch.provider_conversation_id = s.conversation.id;
+      if (s.pricing?.category) patch.pricing_category = s.pricing.category;
+      if (s.status === 'failed') {
+        const e = s.errors?.[0];
+        patch.delivery_error = e ? `${e.code ?? ''} ${e.title ?? e.message ?? ''}`.trim() : 'failed';
+      }
+      const { error } = await this.supabase.admin
+        .from('message_send_log')
+        .update(patch)
+        .eq('id', (existing as { id: string }).id);
+      if (error) console.error('[NotificationsService] whatsapp status update failed:', error.message);
     }
   }
 

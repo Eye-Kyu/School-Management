@@ -2,7 +2,9 @@ import { Module } from '@nestjs/common';
 import { ConfigModule, ConfigService } from '@nestjs/config';
 import { ScheduleModule } from '@nestjs/schedule';
 import { JwtModule } from '@nestjs/jwt';
-import { APP_INTERCEPTOR } from '@nestjs/core';
+import { APP_GUARD, APP_INTERCEPTOR } from '@nestjs/core';
+import { ThrottlerModule } from '@nestjs/throttler';
+import { AppThrottlerGuard } from './common/throttle/app-throttler.guard';
 import { AssistAuditInterceptor } from './common/interceptors/assist-audit.interceptor';
 
 import { AppController } from './app.controller';
@@ -45,6 +47,13 @@ import { AbsenceRequestsModule } from './absence-requests/absence-requests.modul
   imports: [
     ConfigModule.forRoot({ isGlobal: true }),
     ScheduleModule.forRoot(),
+    // Default: 120 requests/minute per session (or per IP when anonymous).
+    // Tighter per-route limits: common/throttle/limits.ts.
+    ThrottlerModule.forRoot({
+      throttlers: [{ name: 'default', ttl: 60_000, limit: 120 }],
+      // Shown to users as-is (e.g. the AI tutor), so plain language.
+      errorMessage: 'Too many requests. Please wait a moment and try again.',
+    }),
     // Global so AuthGuard (used via @UseGuards(AuthGuard) in every controller,
     // none of which import AuthModule directly) can inject JwtService to
     // verify the assist-mode cookie's JWT alongside the Supabase bearer token.
@@ -93,6 +102,9 @@ import { AbsenceRequestsModule } from './absence-requests/absence-requests.modul
     AbsenceRequestsModule,
   ],
   controllers: [AppController],
-  providers: [{ provide: APP_INTERCEPTOR, useClass: AssistAuditInterceptor }],
+  providers: [
+    { provide: APP_GUARD, useClass: AppThrottlerGuard },
+    { provide: APP_INTERCEPTOR, useClass: AssistAuditInterceptor },
+  ],
 })
 export class AppModule {}

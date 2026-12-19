@@ -15,6 +15,7 @@ import { NotificationsService } from '../notifications/notifications.service';
 import { AuthController, allowFailedLoginReport } from '../auth/auth.controller';
 import type { SupabaseService } from '../supabase/supabase.service';
 import type { AfricasTalkingClient } from '../notifications/africastalking.client';
+import type { WhatsAppClient } from '../notifications/whatsapp.client';
 
 type TableResult = { data: unknown; error: unknown };
 
@@ -146,6 +147,7 @@ describe('AuthController.logFailedLogin (SA-40)', () => {
 // ── SA-45: report-card link is built server-side; teachers are scoped ───────
 describe('NotificationsService.sendReportCardEmail (SA-45)', () => {
   const at = {} as AfricasTalkingClient;
+  const wa = {} as WhatsAppClient;
   const config = fakeConfig({ NEXT_PUBLIC_APP_URL: 'https://app.skuli.test/' });
 
   it('links only to the school report card page, never a caller-supplied URL', async () => {
@@ -159,7 +161,7 @@ describe('NotificationsService.sendReportCardEmail (SA-45)', () => {
         guardians: { data: [{ user: [{ id: 'u-g', full_name: 'G', email: 'g@x.test' }] }], error: null },
       },
       writes,
-    }), config, at);
+    }), config, at, wa);
     const queue = jest.spyOn(svc, 'queue').mockResolvedValue(undefined as never);
     jest.spyOn(svc as unknown as { sendEmail: () => Promise<void> }, 'sendEmail').mockResolvedValue(undefined);
     await svc.sendReportCardEmail('auth-admin', 'stu-1', 'term-1');
@@ -176,7 +178,7 @@ describe('NotificationsService.sendReportCardEmail (SA-45)', () => {
         students: { data: { school_id: 'school-a', current_class_id: 'c2', user: [] }, error: null },
         teachers: { data: { is_class_teacher_of: 'c1' }, error: null },
       },
-    }), config, at);
+    }), config, at, wa);
     await expect(svc.sendReportCardEmail('auth-t', 'stu-1', 'term-1')).rejects.toBeInstanceOf(ForbiddenException);
   });
 
@@ -188,7 +190,7 @@ describe('NotificationsService.sendReportCardEmail (SA-45)', () => {
         students: { data: { school_id: 'school-a', current_class_id: 'c1', user: [] }, error: null },
         terms: { data: { id: 'term-x', school_id: 'school-b' }, error: null },
       },
-    }), config, at);
+    }), config, at, wa);
     await expect(svc.sendReportCardEmail('auth-admin', 'stu-1', 'term-x')).rejects.toBeInstanceOf(NotFoundException);
   });
 });

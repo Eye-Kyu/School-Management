@@ -1,6 +1,8 @@
 import {
   Controller, Post, Body, Res, UseGuards, Get, Query, NotFoundException, ForbiddenException,
 } from '@nestjs/common';
+import { Throttle } from '@nestjs/throttler';
+import { LIMITS } from '../common/throttle/limits';
 import { ApiTags, ApiBearerAuth, ApiOperation } from '@nestjs/swagger';
 import { randomUUID } from 'crypto';
 import type { Response } from 'express';
@@ -9,19 +11,36 @@ import { AccessToken, CurrentUser } from '../common/decorators/current-user.deco
 import { FeatureGuard } from '../common/guards/feature.guard';
 import { RequireModule } from '../common/decorators/require-module.decorator';
 import { AiService } from './ai.service';
+import { AiBudgetService } from './ai-budget.service';
 import { SupabaseService } from '../supabase/supabase.service';
 import { fetchAttendanceRateInputs } from '../attendance/fetchers';
-import { calculateAttendanceRate } from '@school-manager/types';
+import {
+  calculateAttendanceRate,
+  GenerateQuizInput, ReportCardCommentInput, ProcessDocumentInput, TutorInput, DetectPlagiarismInput,
+} from '@school-manager/types';
+import { ZodValidationPipe } from '../common/pipes/zod-validation.pipe';
 
 @ApiTags('ai')
 @ApiBearerAuth()
 @UseGuards(AuthGuard, FeatureGuard)
+@Throttle(LIMITS.ai)
 @Controller('ai')
 export class AiController {
   constructor(
     private readonly ai: AiService,
     private readonly supabase: SupabaseService,
+    private readonly budget: AiBudgetService,
   ) {}
+
+  /**
+   * The caller's users.id + school_id, for metering. AI spend is billed to a
+   * school, so a schoolless account (e.g. SUPER_ADMIN) can't use AI routes.
+   */
+  private async caller(token: string): Promise<{ schoolId: string; userId: string }> {
+    const row = await this.supabase.currentUserRow(token, 'id, school_id');
+    if (!row?.school_id) throw new ForbiddenException('No school associated with this account');
+    return { schoolId: row.school_id as string, userId: row.id as string };
+  }
 
   // ── Quiz generation ──────────────────────────────────────────
 
@@ -29,16 +48,14 @@ export class AiController {
   @RequireModule('ai_quiz_generation')
   @Post('generate-quiz')
   async generateQuiz(
-    @Body() body: {
-      content: string;
-      count?: number;
-      contentType?: 'text' | 'pdf_base64';
-    },
+    @AccessToken() token: string,
+    @Body(new ZodValidationPipe(GenerateQuizInput)) body: GenerateQuizInput,
   ) {
     const questions = await this.ai.generateQuizQuestions(
       body.content,
-      body.count ?? 10,
-      body.contentType ?? 'text',
+      body.count,
+      body.contentType,
+      await this.caller(token),
     );
     return { questions };
   }
@@ -50,12 +67,9 @@ export class AiController {
   @Post('report-card-comment')
   async reportCardComment(
     @AccessToken() token: string,
-    @Body() body: {
-      studentId: string;
-      termId: string;
-      teacherNotes?: string;
-    },
+    @Body(new ZodValidationPipe(ReportCardCommentInput)) body: ReportCardCommentInput,
   ) {
+    const ctx = await this.caller(token);
     const client = this.supabase.forUser(token);
 
     // RLS-scoped (students_select): only resolves for this school's ADMIN/
@@ -116,7 +130,7 @@ export class AiController {
       subjectAverages,
       attendanceRate,
       teacherNotes: body.teacherNotes,
-    });
+    }, ctx);
 
     return { comment };
   }
@@ -128,8 +142,9 @@ export class AiController {
   @Post('process-document')
   async processDocument(
     @AccessToken() token: string,
-    @Body() body: { documentId: string },
+    @Body(new ZodValidationPipe(ProcessDocumentInput)) body: ProcessDocumentInput,
   ) {
+    const { userId } = await this.caller(token);
     const client = this.supabase.forUser(token);
 
     // RLS-scoped (docs_select): only resolves for a document in the caller's
@@ -144,7 +159,7 @@ export class AiController {
     // Chunk insertion needs the service-role client — chunks_insert RLS
     // requires ADMIN/TEACHER, but docs_select also permits STUDENT/PARENT,
     // so this stays on `admin` now that ownership is already verified above.
-    const chunked = await this.ai.extractAndChunkDocument(doc.id, doc.school_id, doc.storage_path, doc.title);
+    const chunked = await this.ai.extractAndChunkDocument(doc.id, doc.school_id, doc.storage_path, doc.title, userId);
     return { chunked };
   }
 
@@ -156,12 +171,7 @@ export class AiController {
   async tutor(
     @CurrentUser() user: { id: string },
     @AccessToken() token: string,
-    @Body() body: {
-      question: string;
-      documentIds?: string[];
-      conversationId?: string;
-      history?: { role: 'user' | 'assistant'; content: string }[];
-    },
+    @Body(new ZodValidationPipe(TutorInput)) body: TutorInput,
     @Res() res: Response,
   ) {
     const { data: userRow } = await this.supabase.admin
@@ -201,14 +211,18 @@ export class AiController {
     }));
     const documentTitles = [...new Set(documents.map((d) => d.title))];
 
+    // Checked before the SSE stream opens, so an exhausted budget comes back
+    // as a normal 429 the tutor page can show, not a mid-stream error.
+    await this.budget.assertWithinBudget(userRow.school_id);
+
     await this.ai.streamTutorResponse(
       body.question,
       documents,
-      body.history ?? [],
+      body.history,
       res,
       {
-        schoolId: userRow?.school_id ?? null,
-        studentId: userRow?.id ?? null,
+        schoolId: userRow.school_id,
+        studentId: userRow.id,
         conversationId: body.conversationId ?? randomUUID(),
         documentTitles,
       },
@@ -220,7 +234,10 @@ export class AiController {
   @ApiOperation({ summary: 'Detect AI-generated content or plagiarism in a submission' })
   @RequireModule('ai_plagiarism_detection')
   @Post('detect-plagiarism')
-  async detectPlagiarism(@Body() body: { text: string }) {
-    return this.ai.detectPlagiarism(body.text);
+  async detectPlagiarism(
+    @AccessToken() token: string,
+    @Body(new ZodValidationPipe(DetectPlagiarismInput)) body: DetectPlagiarismInput,
+  ) {
+    return this.ai.detectPlagiarism(body.text, await this.caller(token));
   }
 }

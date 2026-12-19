@@ -1,4 +1,6 @@
 import { Body, Controller, Get, Param, Post, UseGuards } from '@nestjs/common';
+import { Throttle } from '@nestjs/throttler';
+import { LIMITS } from '../common/throttle/limits';
 import { AuthGuard } from '../auth/auth.guard';
 import { AccessToken, CurrentUser } from '../common/decorators/current-user.decorator';
 import { ZodValidationPipe } from '../common/pipes/zod-validation.pipe';
@@ -15,6 +17,7 @@ export class FeesController {
     return this.fees.list(token);
   }
 
+  @Throttle(LIMITS.import)
   @Post('import')
   importCsv(
     @AccessToken() token: string,

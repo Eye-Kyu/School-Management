@@ -63,13 +63,13 @@ export class UsersService {
     const { data } = await this.supabase
       .forUser(accessToken)
       .from('notification_preferences')
-      .select('notification_type, email_enabled, sms_enabled');
+      .select('notification_type, email_enabled, sms_enabled, whatsapp_enabled');
     return data ?? [];
   }
 
   async updateNotifPrefs(
     accessToken: string,
-    prefs: { type: string; emailEnabled: boolean; smsEnabled?: boolean }[],
+    prefs: { type: string; emailEnabled: boolean; smsEnabled?: boolean; whatsappEnabled?: boolean }[],
   ) {
     // Use getUserRole pattern to safely get user row without multi-row RLS collision
     const role = await this.supabase.getUserRole(accessToken);
@@ -100,6 +100,7 @@ export class UsersService {
           // upsert against an existing row leaves sms_enabled untouched —
           // callers that predate the SMS toggle keep working unchanged.
           ...(p.smsEnabled !== undefined ? { sms_enabled: p.smsEnabled } : {}),
+          ...(p.whatsappEnabled !== undefined ? { whatsapp_enabled: p.whatsappEnabled } : {}),
         },
         { onConflict: 'user_id,notification_type' },
       );

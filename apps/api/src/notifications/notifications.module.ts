@@ -3,10 +3,12 @@ import { NotificationsService } from './notifications.service';
 import { NotificationsScheduler } from './notifications.scheduler';
 import { NotificationsController } from './notifications.controller';
 import { AfricasTalkingClient } from './africastalking.client';
+import { WhatsAppClient } from './whatsapp.client';
+import { WhatsAppWebhookController } from './whatsapp-webhook.controller';
 
 @Module({
-  providers: [NotificationsService, NotificationsScheduler, AfricasTalkingClient],
-  controllers: [NotificationsController],
+  providers: [NotificationsService, NotificationsScheduler, AfricasTalkingClient, WhatsAppClient],
+  controllers: [NotificationsController, WhatsAppWebhookController],
   exports: [NotificationsService],
 })
 export class NotificationsModule {}
